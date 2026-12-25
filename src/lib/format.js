@@ -1,0 +1,26 @@
+export const CURRENCIES = {
+  INR: '₹', USD: '$', EUR: '€', GBP: '£', AED: 'AED', AUD: 'A$', CAD: 'C$', SGD: 'S$',
+};
+
+export const money = (cents, currency) =>
+  new Intl.NumberFormat(currency === 'INR' ? 'en-IN' : undefined, {
+    style: 'currency', currency, minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2,
+  }).format(cents / 100);
+
+export const today = () => {
+  const d = new Date();
+  return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+};
+
+export const shortDate = (iso) =>
+  new Date(iso + 'T12:00').toLocaleDateString(undefined, {
+    day: 'numeric', month: 'short', ...(iso.slice(0, 4) !== today().slice(0, 4) && { year: 'numeric' }),
+  });
+
+export const defaultCurrency = () => {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone ?? '';
+  if (/Kolkata|Calcutta/.test(zone)) return 'INR';
+  if (zone === 'Europe/London') return 'GBP';
+  if (zone.startsWith('Europe/')) return 'EUR';
+  return 'USD';
+};

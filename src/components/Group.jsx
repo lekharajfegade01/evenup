@@ -1,0 +1,131 @@
+import { useEffect, useMemo, useState } from 'react';
+import { balances, settlePlan } from '../lib/money.js';
+import { money, shortDate } from '../lib/format.js';
+import { Display, Key, Screws, useApp } from './ui.jsx';
+import { Missing } from './Join.jsx';
+import ExpenseDialog from './ExpenseDialog.jsx';
+import PaymentDialog from './PaymentDialog.jsx';
+import PeopleDialog from './PeopleDialog.jsx';
+import Report from './Report.jsx';
+
+export default function Group({ gid, report }) {
+  const { store, user, fail } = useApp();
+  const [group, setGroup] = useState(undefined);
+  const [entries, setEntries] = useState(null);
+  const [open, setOpen] = useState(null); // { kind: 'expense' | 'payment' | 'people', ...props }
+
+  useEffect(() => store.watchGroup(gid, setGroup, fail), [store, gid, fail]);
+  const isMember = group?.memberUids.includes(user.uid);
+  useEffect(() => {
+    if (isMember) return store.watchEntries(gid, setEntries, fail);
+  }, [store, gid, isMember, fail]);
+
+  const view = useMemo(() => {
+    if (!group || !entries) return null;
+    const bal = balances(Object.keys(group.members), entries);
+    return {
+      bal,
+      plan: settlePlan(bal),
+      rows: [...entries].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt),
+    };
+  }, [group, entries]);
+
+  if (group === null) return <Missing />;
+  if (group && !isMember) {
+    return (
+      <section className="machine narrow">
+        <Screws />
+        <h1 className="engraved">You're not in this group yet</h1>
+        <Key primary wide onClick={() => { location.hash = `#/join/${gid}`; }}>See the invite</Key>
+      </section>
+    );
+  }
+  if (!view) return <p className="waiting" role="status">Loading group…</p>;
+
+  if (report) return <Report group={group} {...view} />;
+
+  const me = Object.keys(group.members).find((id) => group.members[id].uid === user.uid);
+  const name = (id) => (id === me ? 'You' : group.members[id]?.name ?? 'Former member');
+  const shared = { group, me, name, onClose: () => setOpen(null) };
+  const cash = (v) => money(v, group.currency);
+  const alone = Object.keys(group.members).length < 2;
+
+  return (
+    <div className="desk">
+      <section className="machine till">
+        <Screws />
+        <h1 className="engraved">{group.name}</h1>
+        <Display cents={view.bal[me] ?? 0} currency={group.currency} />
+        <div className="keypad">
+          <Key primary className="big" onClick={() => setOpen({ kind: 'expense' })}>Add expense</Key>
+          <Key onClick={() => setOpen({ kind: 'payment' })} disabled={alone}>Settle up</Key>
+          <Key onClick={() => setOpen({ kind: 'people' })}>People</Key>
+          <Key className="full" onClick={() => { location.hash = `#/report/${gid}`; }} disabled={!view.rows.length}>Full report</Key>
+        </div>
+
+        <h2 className="engraved small">Who pays whom</h2>
+        <div className="tray">
+          {view.plan.length === 0 && (
+            <p>{alone ? 'Add people to start splitting.' : 'Nobody owes anything.'}</p>
+          )}
+          <ul>
+            {view.plan.map((p) => (
+              <li key={p.from + p.to}>
+                <span>{name(p.from)} {p.from === me ? 'pay' : 'pays'} {p.to === me ? 'you' : name(p.to)}</span>
+                <b>{cash(p.amount)}</b>
+                <Key small onClick={() => setOpen({ kind: 'payment', preset: p })}
+                  aria-label={`Mark paid: ${name(p.from)} to ${name(p.to)}, ${cash(p.amount)}`}>Mark paid</Key>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      <section className="printer" aria-label="History">
+        <div className="printer-slot" aria-hidden="true" />
+        <div className="receipt">
+          <h2>{group.name}</h2>
+          {view.rows.length === 0 && <p className="receipt-empty">Nothing here yet. Your first expense prints on this roll.</p>}
+          <ul>
+            {view.rows.map((e) => (
+              <Row key={e.id} entry={e} me={me} name={name} cash={cash}
+                onOpen={() => setOpen({ kind: e.type, entry: e })} />
+            ))}
+          </ul>
+          {view.rows.length > 0 && (
+            <p className="receipt-total">
+              <span>Total spent</span>
+              <span>{cash(view.rows.reduce((t, e) => t + (e.type === 'expense' ? e.amount : 0), 0))}</span>
+            </p>
+          )}
+        </div>
+      </section>
+
+      {open?.kind === 'expense' && <ExpenseDialog {...shared} entry={open.entry} />}
+      {open?.kind === 'payment' && <PaymentDialog {...shared} entry={open.entry} preset={open.preset ?? view.plan.find((p) => p.from === me || p.to === me)} />}
+      {open?.kind === 'people' && <PeopleDialog {...shared} bal={view.bal} entries={entries} />}
+    </div>
+  );
+}
+
+function Row({ entry: e, me, name, cash, onOpen }) {
+  const share = e.splits[me] ?? 0;
+  const net = (e.paidBy === me ? e.amount : 0) - share;
+  const payment = e.type === 'payment';
+  return (
+    <li>
+      <button type="button" className="line" onClick={onOpen}>
+        <span className="line-main">
+          <span>{payment ? `${name(e.paidBy)} paid ${name(Object.keys(e.splits)[0]).replace('You', 'you')}` : e.desc}</span>
+          <span>{cash(e.amount)}</span>
+        </span>
+        <span className="line-sub">
+          <span>{shortDate(e.date)}{payment ? ', payment' : `, ${name(e.paidBy).replace('You', 'you')} paid`}</span>
+          {!payment && (net > 0 ? <span className="plus">you lent {cash(net)}</span>
+            : net < 0 ? <span className="minus">you owe {cash(-net)}</span>
+            : <span>{share ? 'just you' : 'not involved'}</span>)}
+        </span>
+      </button>
+    </li>
+  );
+}

@@ -1,0 +1,70 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function uid() { return request.auth.uid; }
+
+    match /groups/{gid} {
+      function validGroup(g) {
+        return g.name is string && g.name.size() > 0 && g.name.size() <= 60
+          && g.currency is string && g.currency.size() == 3
+          && g.members is map && g.members.size() <= 50
+          && g.memberUids is list;
+      }
+
+      // Someone with the invite link adds only themselves, as a new member or by
+      // taking a name nobody has claimed yet.
+      function isJoining() {
+        let mid = request.resource.data.lastJoin;
+        let before = resource.data.members;
+        let after = request.resource.data.members;
+        return !(uid() in resource.data.memberUids)
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['members', 'memberUids', 'lastJoin'])
+          && request.resource.data.memberUids == resource.data.memberUids.concat([uid()])
+          && after.diff(before).affectedKeys().hasOnly([mid])
+          && after[mid].uid == uid()
+          && (!(mid in before) || before[mid].uid == null);
+      }
+
+      function isMemberEdit() {
+        return uid() in resource.data.memberUids
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'members']);
+      }
+
+      // The random 20-character group id is the invite: whoever has the link can see the
+      // group's name and members. Expenses stay closed until they join.
+      allow get: if request.auth != null;
+      allow list: if request.auth != null && uid() in resource.data.memberUids;
+      allow create: if request.auth != null && validGroup(request.resource.data)
+        && request.resource.data.createdBy == uid()
+        && request.resource.data.memberUids == [uid()];
+      allow update: if request.auth != null && validGroup(request.resource.data)
+        && (isMemberEdit() || isJoining());
+      allow delete: if request.auth != null && resource.data.createdBy == uid();
+
+      match /entries/{eid} {
+        function group() { return get(/databases/$(database)/documents/groups/$(gid)).data; }
+        function isMember() { return request.auth != null && uid() in group().memberUids; }
+        function validEntry(e) {
+          return e.keys().hasOnly(['type', 'desc', 'amount', 'paidBy', 'mode', 'splits', 'pct',
+                                   'date', 'createdAt', 'createdBy'])
+            && e.type in ['expense', 'payment']
+            && e.desc is string && e.desc.size() <= 80
+            && e.amount is int && e.amount > 0
+            && e.splits is map && e.splits.size() > 0
+            && e.date is string && e.date.size() == 10
+            && e.createdAt is int
+            && e.paidBy in group().members
+            && group().members.keys().hasAll(e.splits.keys());
+        }
+
+        allow read, delete: if isMember();
+        allow create: if isMember() && validEntry(request.resource.data)
+          && request.resource.data.createdBy == uid();
+        allow update: if isMember() && validEntry(request.resource.data)
+          && request.resource.data.createdBy == resource.data.createdBy;
+      }
+    }
+  }
+}

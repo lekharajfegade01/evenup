@@ -1,0 +1,43 @@
+# EvenUp
+
+Split shared expenses with friends and see who owes whom. React app, hosted on GitHub Pages, with data in Firebase.
+
+Until Firebase is connected the app runs in **demo mode**: everything works, but data stays in one browser.
+
+## 1. Connect Firebase (free, no card needed)
+
+1. Open <https://console.firebase.google.com> and create a project. Google Analytics isn't needed.
+2. **Authentication** > Get started > Sign-in method > enable **Google**.
+3. **Authentication** > Settings > Authorized domains > add `YOUR-USERNAME.github.io`.
+4. **Firestore Database** > Create database > pick a location near you > **production mode**.
+5. Firestore > **Rules** > replace everything with the contents of [`firestore.rules`](firestore.rules) > **Publish**.
+   Don't skip this: these rules are what keep each group's expenses private.
+6. Project settings (gear icon) > Your apps > Web (`</>`) > register an app, then copy the `firebaseConfig` values
+   into [`src/firebase-config.js`](src/firebase-config.js), replacing `null`.
+
+The config values are meant to be public. They identify the project; the rules control access.
+
+## 2. Put it on GitHub Pages
+
+1. Push this folder to a public GitHub repository, on the `main` branch.
+2. In the repository: Settings > Pages > Source > **GitHub Actions**.
+
+Every push to `main` then tests, builds and publishes the site.
+
+## Run it on your computer
+
+Needs Node.js 22.12 or newer.
+
+```sh
+npm install
+npm run dev     # local site
+npm test        # money calculations
+```
+
+## How it works
+
+- Amounts are stored as whole paise/cents, so shares always add up exactly.
+- A payment is stored like an expense whose only share belongs to the receiver.
+- The group's random id is its invite: anyone signed in who has the link can see the group's name and members, and join.
+  Expenses are visible only after joining. Share links only with people you want in the group.
+- Any member can edit or delete any expense. Only the person who made a group can delete it.

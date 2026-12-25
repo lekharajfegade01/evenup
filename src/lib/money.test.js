@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest';
+import { balances, parseAmount, settlePlan, splitEqual, splitPercent, sum, toInput } from './money.js';
+
+const apply = (bal, plan) => {
+  const out = { ...bal };
+  for (const p of plan) {
+    out[p.from] += p.amount;
+    out[p.to] -= p.amount;
+  }
+  return out;
+};
+
+describe('parseAmount', () => {
+  it.each([['12', 1200], ['1,234.5', 123450], ['0.07', 7], ['.5', 50], ['19.99', 1999], ['5.', 500]])(
+    '%s', (text, cents) => expect(parseAmount(text)).toBe(cents));
+  it.each(['', '.', '-5', '1.234', 'abc', '1e5', '12.3.4'])('rejects "%s"', (t) => expect(parseAmount(t)).toBeNull());
+  it('round-trips through the input format', () => {
+    for (const c of [0, 1, 10, 99, 100, 1999, 123450]) expect(parseAmount(toInput(c))).toBe(c);
+  });
+});
+
+describe('splits always add up to the total', () => {
+  it('equal', () => {
+    expect(splitEqual(1000, ['a', 'b', 'c'])).toEqual({ a: 334, b: 333, c: 333 });
+    for (let t = 1; t < 200; t++) for (let n = 1; n < 8; n++)
+      expect(sum(splitEqual(t, [...'abcdefgh'].slice(0, n)))).toBe(t);
+  });
+  it('percent', () => {
+    expect(splitPercent(10000, { a: 5000, b: 3000, c: 2000 })).toEqual({ a: 5000, b: 3000, c: 2000 });
+    for (let t = 1; t < 500; t++) expect(sum(splitPercent(t, { a: 3333, b: 3333, c: 3334 }))).toBe(t);
+  });
+});
+
+describe('balances', () => {
+  it('handles expenses and payments', () => {
+    const entries = [
+      { paidBy: 'a', amount: 3000, splits: { a: 1000, b: 1000, c: 1000 } },
+      { paidBy: 'b', amount: 1000, splits: { a: 1000 } }, // b pays a back
+    ];
+    expect(balances(['a', 'b', 'c'], entries)).toEqual({ a: 1000, b: 0, c: -1000 });
+  });
+});
+
+describe('settlePlan', () => {
+  it('returns nothing when settled', () => expect(settlePlan({ a: 0, b: 0 })).toEqual([]));
+  it('finds the minimum where the greedy plan would not', () => {
+    // {a,d,e} and {b,c,f} cancel separately: 4 payments. Greedy pairs a with f first and needs 5.
+    const bal = { a: 60, b: 50, c: 5, d: -40, e: -20, f: -55 };
+    const plan = settlePlan(bal);
+    expect(plan).toHaveLength(4);
+    expect(Object.values(apply(bal, plan)).every((v) => v === 0)).toBe(true);
+  });
+  it('clears random groups, in at most n-1 payments', () => {
+    for (let run = 0; run < 150; run++) {
+      const n = 2 + (run % 16);
+      const bal = {};
+      for (let i = 0; i < n - 1; i++) bal['p' + i] = Math.round((Math.random() - 0.5) * 20) * 10;
+      bal.z = -sum(bal);
+      const plan = settlePlan(bal);
+      expect(plan.every((p) => p.amount > 0 && p.from !== p.to)).toBe(true);
+      expect(plan.length).toBeLessThan(n);
+      expect(Object.values(apply(bal, plan)).every((v) => v === 0)).toBe(true);
+    }
+  });
+});

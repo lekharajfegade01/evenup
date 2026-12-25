@@ -1,0 +1,105 @@
+// All amounts are whole numbers of the smallest unit (paise, cents) so nothing is lost to rounding.
+
+/** "1,234.5" -> 123450. Returns null if it isn't a plain amount with up to 2 decimals. */
+export function parseAmount(text) {
+  const clean = String(text).replace(/[,\s]/g, '');
+  if (!/^(\d{1,9}(\.\d{0,2})?|\.\d{1,2})$/.test(clean)) return null;
+  const [whole, frac = ''] = clean.split('.');
+  return Number(whole || 0) * 100 + Number(frac.padEnd(2, '0'));
+}
+
+export const toInput = (cents) => (cents % 100 ? (cents / 100).toFixed(2) : String(cents / 100));
+
+export const sum = (obj) => Object.values(obj).reduce((a, b) => a + b, 0);
+
+/** Equal shares; leftover units go one each to the first people. */
+export function splitEqual(total, ids) {
+  const base = Math.floor(total / ids.length);
+  const extra = total - base * ids.length;
+  return Object.fromEntries(ids.map((id, i) => [id, base + (i < extra ? 1 : 0)]));
+}
+
+/** Percentages in hundredths (33.33% = 3333) that total 10000. */
+export function splitPercent(total, pct) {
+  const rows = Object.entries(pct).map(([id, p]) => {
+    const raw = total * p;
+    return { id, share: Math.floor(raw / 10000), rest: raw % 10000 };
+  });
+  let left = total - rows.reduce((a, r) => a + r.share, 0);
+  for (const r of [...rows].sort((a, b) => b.rest - a.rest)) {
+    if (left <= 0) break;
+    r.share += 1;
+    left -= 1;
+  }
+  return Object.fromEntries(rows.map((r) => [r.id, r.share]));
+}
+
+/** Positive = is owed money, negative = owes. A payment is an entry whose only share is the receiver's. */
+export function balances(memberIds, entries) {
+  const bal = Object.fromEntries(memberIds.map((id) => [id, 0]));
+  for (const e of entries) {
+    bal[e.paidBy] = (bal[e.paidBy] ?? 0) + e.amount;
+    for (const [id, share] of Object.entries(e.splits)) bal[id] = (bal[id] ?? 0) - share;
+  }
+  return bal;
+}
+
+/** Up to n-1 payments: biggest debtor pays biggest creditor until everyone is at zero. */
+function settleGreedy(people) {
+  const debt = people.filter((p) => p.v < 0).map((p) => ({ id: p.id, v: -p.v }));
+  const cred = people.filter((p) => p.v > 0).map((p) => ({ ...p }));
+  const out = [];
+  while (debt.length && cred.length) {
+    debt.sort((a, b) => b.v - a.v);
+    cred.sort((a, b) => b.v - a.v);
+    const amount = Math.min(debt[0].v, cred[0].v);
+    out.push({ from: debt[0].id, to: cred[0].id, amount });
+    debt[0].v -= amount;
+    cred[0].v -= amount;
+    if (!debt[0].v) debt.shift();
+    if (!cred[0].v) cred.shift();
+  }
+  return out;
+}
+
+/**
+ * Fewest payments that clear every balance. A set of k people whose balances cancel needs k-1
+ * payments, so the best plan divides everyone into as many self-cancelling sets as possible.
+ * Exact up to 14 people with open balances; beyond that it falls back to the greedy plan.
+ */
+export function settlePlan(bal) {
+  const people = Object.entries(bal).filter(([, v]) => v !== 0).map(([id, v]) => ({ id, v }));
+  const n = people.length;
+  if (n > 14) return settleGreedy(people);
+
+  const size = 1 << n;
+  const total = new Float64Array(size);
+  const sets = new Int8Array(size);
+  const last = new Int8Array(size);
+  for (let mask = 1; mask < size; mask++) {
+    const low = 31 - Math.clz32(mask & -mask);
+    total[mask] = total[mask & (mask - 1)] + people[low].v;
+    let best = -1;
+    for (let i = 0; i < n; i++) {
+      if (mask & (1 << i) && sets[mask ^ (1 << i)] > best) {
+        best = sets[mask ^ (1 << i)];
+        last[mask] = i;
+      }
+    }
+    sets[mask] = best + (total[mask] === 0 ? 1 : 0);
+  }
+
+  // Removing people in the recorded order passes through zero exactly at each set boundary.
+  const plan = [];
+  let group = [];
+  for (let mask = size - 1; mask; ) {
+    const i = last[mask];
+    group.push(people[i]);
+    mask ^= 1 << i;
+    if (total[mask] === 0) {
+      plan.push(...settleGreedy(group));
+      group = [];
+    }
+  }
+  return plan;
+}

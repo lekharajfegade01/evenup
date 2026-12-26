@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
+import { stored } from './lib/browser.js';
 import { isDemo, loadStore } from './lib/store.js';
+import { endSplash } from './lib/splash.js';
 import { applyTheme, savedTheme, THEMES } from './lib/theme.js';
-import { AppContext, Dialog, Key, Pictures, Screws } from './components/ui.jsx';
+import { AppContext, Dialog, Key, Notice, Pictures, Waiting } from './components/ui.jsx';
+import { Broken } from './components/Broken.jsx';
 import Groups from './components/Groups.jsx';
 import Group from './components/Group.jsx';
 import Analysis from './components/Analysis.jsx';
@@ -14,8 +17,26 @@ const parseHash = () => {
   return { page, id, mid, cid };
 };
 
+const watchLine = (onChange) => {
+  addEventListener('online', onChange);
+  addEventListener('offline', onChange);
+  return () => {
+    removeEventListener('online', onChange);
+    removeEventListener('offline', onChange);
+  };
+};
+
+const OFFLINE = "You're offline. Try again when you're connected.";
+const REASONS = {
+  unavailable: OFFLINE,
+  'auth/network-request-failed': OFFLINE,
+  'auth/popup-blocked': 'Your browser blocked the Google window. Allow pop-ups for this site, then try again.',
+  'auth/web-storage-unsupported': 'Your browser blocks cookies, which Google sign-in needs. Allow them, then try again.',
+};
+
 export default function App() {
   const [store, setStore] = useState(null);
+  const [broken, setBroken] = useState(false); // the part that keeps the data couldn't be loaded
   const [user, setUser] = useState(undefined); // undefined: still checking, null: signed out
   const [route, setRoute] = useState(parseHash);
   const [notice, setNotice] = useState(null);
@@ -24,7 +45,8 @@ export default function App() {
   const [themes, setThemes] = useState(false);
   const { soft = false, dark = false } = THEMES[theme];
   useLayoutEffect(() => applyTheme(theme), [theme]);
-  const pickTheme = (id) => { localStorage.setItem('theme', id); setTheme(id); };
+  const pickTheme = (id) => { stored(() => localStorage.setItem('theme', id)); setTheme(id); };
+  const online = useSyncExternalStore(watchLine, () => navigator.onLine);
 
   const say = useCallback((text) => setNotice({ text, at: Date.now() }), []);
   // `denied` replaces the usual explanation where a refusal has a likelier cause.
@@ -32,8 +54,7 @@ export default function App() {
     console.error(err);
     say(
       ['permission-denied', 'not-found'].includes(err?.code) ? denied
-      : err?.code === 'unavailable' ? "You're offline. Try again when you're connected."
-      : `That didn't work: ${err?.message ?? err}`);
+      : REASONS[err?.code] ?? `That didn't work: ${err?.message ?? err}`);
   }, [say]);
 
   useEffect(() => {
@@ -43,9 +64,12 @@ export default function App() {
       if (gone) return;
       setStore(s);
       stop = s.onUser(setUser);
-    }).catch(fail);
+    }).catch((err) => {
+      console.error(err);
+      setBroken(true);
+    });
     return () => { gone = true; stop?.(); };
-  }, [fail]);
+  }, []);
 
   useEffect(() => {
     const onHash = () => { setRoute(parseHash()); window.scrollTo(0, 0); };
@@ -59,13 +83,17 @@ export default function App() {
     return () => clearTimeout(t);
   }, [notice]);
 
+  const ready = Boolean(broken || (store && user !== undefined));
+  useEffect(() => { if (ready) endSplash(); }, [ready]);
+
   const signIn = () => store.signIn().then(() => true, (err) => {
     if (!/popup-closed|cancelled-popup/.test(err.code)) fail(err);
     return false;
   });
 
   let screen;
-  if (!store || user === undefined) screen = <p className="waiting" role="status">Loading…</p>;
+  if (broken) screen = <Broken title="EvenUp couldn't open" text="Check your internet connection, then try again. If that doesn't help, update your browser." />;
+  else if (!store || user === undefined) screen = <Waiting>Loading…</Waiting>;
   else if (!user) screen = <SignIn onSignIn={signIn} invite={route.page} />;
   else if (route.page === 'g' && route.id) screen = <Group key={route.id} gid={route.id} />;
   else if (route.page === 'report' && route.id) screen = <Group key={route.id} gid={route.id} report />;
@@ -75,12 +103,17 @@ export default function App() {
   else screen = <Groups />;
 
   return (
-    <AppContext.Provider value={{ store, user, say, fail, soft, dark, openProfile: isDemo ? null : () => setProfile(true) }}>
+    <AppContext.Provider value={{ store, user, notice, say, fail, soft, dark, openProfile: isDemo ? null : () => setProfile(true) }}>
       <header className="topbar">
-        <a href="#/" className="nameplate">EvenUp</a>
+        <a href="#/" className="nameplate"><img src="./icon.svg" alt="" width="26" height="26" />EvenUp</a>
         <Key small onClick={() => setThemes(true)}>Theme</Key>
         {user && !isDemo && <Key small className="profile-key" onClick={() => setProfile(true)}>Profile</Key>}
       </header>
+      <div role="status">
+        {!online && user && !isDemo && (
+          <p className="offline">You're offline. You see what was last saved on this device, and what you add is sent once you're back online.</p>
+        )}
+      </div>
       <main>{screen}</main>
       {store && (user === null || (user && !route.page)) && <footer className="credit">Made by Lekharaj Fegade</footer>}
       {themes && (
@@ -103,9 +136,7 @@ export default function App() {
         </Dialog>
       )}
       {isDemo && <p className="demo-note">Demo mode: saved in this browser only, not shared with friends.</p>}
-      <div className="notice-area" role="status">
-        {notice && <div key={notice.at} className="notice">{notice.text}</div>}
-      </div>
+      <Notice />
     </AppContext.Provider>
   );
 }

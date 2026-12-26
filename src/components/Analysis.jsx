@@ -7,7 +7,7 @@ import { asYou, payerNames } from '../lib/names.js';
 import { Bars, CategoryBars, Columns } from './Bars.jsx';
 import { Missing } from './Join.jsx';
 import SplitChart from './SplitChart.jsx';
-import { Field, Key, Screws, useApp } from './ui.jsx';
+import { Field, Key, Screws, Waiting, useApp } from './ui.jsx';
 
 /** The expenses of several groups at once, each with its group; null until all have loaded. */
 function useExpenses(groups) {
@@ -32,7 +32,8 @@ export default function Analysis({ gid }) {
   const [period, setPeriod] = useState('all');
   const [picked, setWhose] = useState('all');
   const [chosen, setChosen] = useState(null);
-  useEffect(() => store.watchGroups(user.uid, setGroups, fail), [store, user.uid, fail]);
+  // An empty list that isn't sure yet may only mean that there's no connection.
+  useEffect(() => store.watchGroups(user.uid, (list, sure = true) => setGroups(sure ? list : null), fail), [store, user.uid, fail]);
 
   const one = gid && groups?.find((g) => g.id === gid);
   // The browser's Back key can change the group while someone from the last one is still picked.
@@ -45,7 +46,7 @@ export default function Analysis({ gid }) {
   const all = useExpenses(shown);
 
   if (groups && gid && !one) return <Missing />;
-  if (!all) return <p className="waiting" role="status">Loading the analysis…</p>;
+  if (!all) return <Waiting>Loading the analysis…</Waiting>;
 
   const cash = (v) => money(v, currency);
   const meIn = (g) => Object.keys(g.members).find((id) => g.members[id].uid === user.uid);

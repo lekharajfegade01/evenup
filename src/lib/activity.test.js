@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { describe as inWords, isSame, namesFor, timeline } from './activity.js';
+import { describe as inWords, isSame, markOf, namesFor, timeline } from './activity.js';
 
 const group = {
   name: 'Goa', createdBy: 'u1', createdAt: 100,
@@ -10,7 +10,7 @@ const paid = { ...rent, type: 'payment', desc: '', amount: 15000, mode: 'exact',
 const cash = (v) => `₹${v / 100}`;
 const say = (l, log = [], uid = 'u1') => {
   const { title, details } = inWords(l, { ...namesFor(group, log, uid), cash });
-  return [title, ...details];
+  return [title, ...details.map((d) => (d.now === undefined ? d : `${d.label ? `${d.label}: ` : ''}${d.was} → ${d.now}`))];
 };
 
 it('fills in what happened before the log existed', () => {
@@ -57,6 +57,13 @@ it('still names people who are no longer in the group', () => {
   expect(say({ kind: 'joined', by: 'u8' })[0]).toBe('Former member joined the group');
 });
 
+it('marks what each line is about', () => {
+  expect(markOf({ kind: 'added', eid: 'e', entry: rent })).toEqual({ topic: 'expense', icon: '🏠', tone: 'new' });
+  expect(markOf({ kind: 'deleted', eid: 'e', was: paid })).toEqual({ topic: 'payment', icon: '🤝', tone: 'gone' });
+  expect(markOf({ kind: 'renamed', was: 'Trip', name: 'Goa' })).toMatchObject({ topic: 'group', tone: 'edit' });
+  expect(markOf({ kind: 'photos', name: '2' }).topic).toBe('expense');
+});
+
 it('ignores a save that changed nothing', () => {
   expect(isSame(rent, { ...rent, splits: { b: 15000, a: 15000 } })).toBe(true);
   expect(isSame(rent, { ...rent, splits: { a: 30000 } })).toBe(false);
@@ -93,4 +100,12 @@ it('tells when a bill photo was added, changed, removed or cleared', () => {
   expect(isSame({ ...rent, photo: 1 }, { ...rent, photo: 1 })).toBe(true);
   expect(isSame(rent, { ...rent, photo: 1 })).toBe(false);
   expect(say({ id: '2', kind: 'photos', name: '3', by: 'u1', at: 600 }, [], 'u1')).toEqual(['3 bill photos were deleted', 'Everyone is settled up']);
+});
+
+it('calls someone who is no longer in the group by their newest name, whatever order the log comes in', () => {
+  const log = [
+    { id: '1', kind: 'person-renamed', mid: 'd', name: 'Devika', was: 'Dev', by: 'u1', at: 400 },
+    { id: '2', kind: 'person-added', mid: 'd', name: 'Dev', by: 'u1', at: 300 },
+  ];
+  expect(namesFor(group, log, 'u1').name('d')).toBe('Devika');
 });

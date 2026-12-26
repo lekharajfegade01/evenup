@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { inApp, outside } from '../lib/browser.js';
+import { copyText, inApp, outside, stored } from '../lib/browser.js';
 import { Key, Screws, useApp } from './ui.jsx';
 
 const WELCOME = {
@@ -12,18 +12,18 @@ const TRIED = 'signing-in';
 export default function SignIn({ onSignIn, invite }) {
   const { say } = useApp();
   // Some phones reload this page when sign-in breaks off, so the attempt is remembered.
-  const [stuck, setStuck] = useState(() => sessionStorage.getItem(TRIED) !== null);
+  const [stuck, setStuck] = useState(() => stored(() => sessionStorage.getItem(TRIED)) !== null);
   const [title, text] = WELCOME[invite] ?? ['Split costs with friends', 'Add what everyone paid, and see who owes whom.'];
   const browser = inApp(navigator.userAgent, navigator.standalone);
 
   const signIn = async () => {
-    sessionStorage.setItem(TRIED, '1');
-    if (await onSignIn()) sessionStorage.removeItem(TRIED);
+    stored(() => sessionStorage.setItem(TRIED, '1'));
+    if (await onSignIn()) stored(() => sessionStorage.removeItem(TRIED));
     else setStuck(true);
   };
-  const copy = () => navigator.clipboard.writeText(location.href)
-    .then(() => say('Link copied. Paste it into Chrome or Safari.'))
-    .catch(() => say("Couldn't copy. Open the link from your message in Chrome or Safari."));
+  const copy = async () => say(await copyText(location.href)
+    ? 'Link copied. Paste it into Chrome or Safari.'
+    : "Couldn't copy. Open the link from your message in Chrome or Safari.");
 
   return (
     <section className="machine narrow">

@@ -1,4 +1,4 @@
-import { CATEGORIES, categoryOf } from './categories.js';
+import { CATEGORIES, categoryOf, emojiFor } from './categories.js';
 import { shortDate } from './format.js';
 import { toInput } from './money.js';
 import { asYou, listNames } from './names.js';
@@ -34,7 +34,7 @@ export function timeline(group, entries, log) {
 export function namesFor(group, log, uid) {
   const byId = {};
   const idOf = {};
-  for (const l of log) {
+  for (const l of [...log].sort((a, b) => a.at - b.at)) { // so the newest name of each person stays
     if (l.mid) byId[l.mid] = l.name;
     if (l.kind === 'joined' || l.kind === 'left') idOf[l.by] = l.mid;
   }
@@ -87,7 +87,21 @@ const photoText = (was, now) => (was.photo === now.photo ? null : !now.photo ? '
 
 export const isSame = (was, now) => !changed(was, now).length && !photoText(was, now);
 
-/** One line of the log in words: a title, then what it was about or what changed. */
+const KINDS = { // picture, and whether something is new, changed or gone
+  created: ['🎉', 'new'], renamed: ['🏷️', 'edit'], scene: ['🖼️', 'edit'],
+  'person-added': ['👤', 'new'], 'person-renamed': ['👤', 'edit'], joined: ['👋', 'new'], restored: ['👤', 'new'],
+  removed: ['👤', 'gone'], left: ['🚪', 'gone'], photos: ['📷', 'gone'],
+  added: [null, 'new'], edited: [null, 'edit'], deleted: [null, 'gone'],
+};
+
+/** What a line is about ('expense', 'payment' or 'group'), with a picture and a tone for it. */
+export function markOf(l) {
+  const e = l.eid ? l.entry ?? l.was : null;
+  const [icon, tone] = KINDS[l.kind] ?? ['✏️', 'edit'];
+  return { topic: e?.type ?? (l.kind === 'photos' ? 'expense' : 'group'), icon: icon ?? (e?.type === 'payment' ? '🤝' : emojiFor(e)), tone };
+}
+
+/** One line of the log in words: a title, then what it was about, or what changed as { label, was, now }. */
 export function describe(l, words) {
   const { name, who, idOf, cash } = words;
   const by = who(l.by);
@@ -98,12 +112,12 @@ export function describe(l, words) {
     : [`${cash(e.amount)}, paid by ${payersText(e, words)}`, `Split: ${splitText(e, words)}`, ...(e.photo ? ['With a bill photo'] : [])]);
   switch (l.kind) {
     case 'created': return { title: `${by} made the group "${l.name}"`, details: l.names.length ? [`With ${listNames(l.names)}`] : [] };
-    case 'renamed': return { title: `${by} renamed the group`, details: [`${l.was} → ${l.name}`] };
-    case 'scene': return { title: `${by} changed the scene`, details: [`${sceneLabel(l.was)} → ${sceneLabel(l.name)}`] };
+    case 'renamed': return { title: `${by} renamed the group`, details: [{ was: l.was, now: l.name }] };
+    case 'scene': return { title: `${by} changed the scene`, details: [{ was: sceneLabel(l.was), now: sceneLabel(l.name) }] };
     case 'person-added': return { title: `${by} added ${l.name}`, details: [] };
     case 'person-renamed': return {
       title: idOf(l.by) === l.mid ? `${by} changed their name` : `${by} renamed a person`,
-      details: [`${l.was} → ${l.name}`],
+      details: [{ was: l.was, now: l.name }],
     };
     case 'joined': return { title: `${by} joined the group`, details: [] };
     case 'removed': return { title: `${by} removed ${l.name}`, details: [] };
@@ -114,7 +128,7 @@ export function describe(l, words) {
       title: payment ? `${by} edited a payment` : `${by} edited "${l.was.desc}"`,
       details: [
         ...(payment ? summary() : []),
-        ...changed(l.was, e).map(([label, , show]) => `${label}: ${show(l.was, words)} → ${show(e, words)}`),
+        ...changed(l.was, e).map(([label, , show]) => ({ label, was: show(l.was, words), now: show(e, words) })),
         ...[photoText(l.was, e)].filter(Boolean),
       ],
     };

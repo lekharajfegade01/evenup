@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { inApp, outside } from './browser.js';
+import { copyText, inApp, outside, stored } from './browser.js';
 
 const android = (rest) => `Mozilla/5.0 (Linux; Android 14; Pixel 8${rest}`;
 const iphone = (rest) => `Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) ${rest}`;
@@ -22,4 +22,11 @@ it('leaves real browsers alone', () => {
 it('keeps the whole invite in the address', () => {
   expect(outside('https://a.test/evenup/#/friend/x1', 'Chrome')).toBe('intent://a.test/evenup/#/friend/x1#Intent;scheme=https;package=com.android.chrome;end');
   expect(outside('https://a.test/evenup/#/friend/x1', 'Safari')).toBe('x-safari-https://a.test/evenup/#/friend/x1');
+});
+
+it('carries on where the browser blocks storage or has no clipboard', async () => {
+  expect(stored(() => 'night')).toBe('night');
+  expect(stored(() => undefined)).toBeNull();
+  expect(stored(() => { throw new Error('SecurityError'); })).toBeNull();
+  expect(await copyText('link')).toBe(false); // there is no clipboard here
 });

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { declineInvite } from '../lib/contacts.js';
+import { MAX_PEOPLE } from '../lib/names.js';
 import { newId } from '../lib/store.js';
-import { Key, Screws, useApp } from './ui.jsx';
+import { Key, Screws, Waiting, useApp } from './ui.jsx';
 import { useContacts } from './useContacts.js';
 
 export default function Join({ gid, mid: invited, cid }) {
@@ -32,7 +33,7 @@ export default function Join({ gid, mid: invited, cid }) {
     }
   };
 
-  if (group === undefined) return <p className="waiting" role="status">Loading invite…</p>;
+  if (group === undefined) return <Waiting>Loading invite…</Waiting>;
   if (!group) return <Missing />;
   const open = Object.entries(group.members).filter(([, m]) => !m.uid && !m.removed);
   const invite = invites.find((i) => i.gid === gid);
@@ -62,11 +63,16 @@ export default function Join({ gid, mid: invited, cid }) {
           </div>
         </>
       )}
-      {!mine && (
+      {!mine && (Object.keys(group.members).length >= MAX_PEOPLE ? (
+        <>
+          <p className="panel-text">This group is full, so nobody new can join. It can hold {MAX_PEOPLE} people.</p>
+          <Key wide onClick={() => { location.hash = '#/'; }}>Go to your groups</Key>
+        </>
+      ) : (
         <Key primary wide disabled={busy} onClick={() => join(newId(), user.name)}>
           {open.length ? `None of these, join as ${user.name}` : `Join as ${user.name}`}
         </Key>
-      )}
+      ))}
       {invite && <Key wide disabled={busy} onClick={decline}>No thanks</Key>}
     </section>
   );

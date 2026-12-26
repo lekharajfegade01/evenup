@@ -23,6 +23,7 @@ The config values are meant to be public. They identify the project; the rules c
 
 1. Push this folder to a public GitHub repository, on the `main` branch.
 2. In the repository: Settings > Pages > Source > **GitHub Actions**.
+3. In [`index.html`](index.html), change `og:image` to your own site's address. WhatsApp shows that picture under a link.
 
 Every push to `main` then tests, builds and publishes the site.
 
@@ -33,19 +34,24 @@ Needs Node.js 22.12 or newer.
 ```sh
 npm install
 npm run dev     # local site
-npm test        # money calculations
+npm test        # checks the sums and other logic
 ```
 
 ## How it works
 
-- **Theme** switches between Day, Night and Soft dark. The choice is saved on the device. PDF reports always print in the Day colours.
-- Amounts are stored as whole paise/cents, so shares always add up exactly.
+- The logo is a balance with two people's coins. When the site opens, one coin crosses over and both sides become even. Tap to skip.
+- **Theme** switches between Day, Night, Wood, Plum, Soft dark and Soft light. The choice is saved on the device.
+- Without a connection the app shows what was last saved on the device. What you add then is sent once you're back online.
+- Amounts are stored as whole paise/cents, so shares always add up exactly. You can type 12.50 or 12,50.
 - A payment is stored like an expense whose only share belongs to the receiver.
 - The group's random id is its invite: anyone signed in who has the link can see the group's name and members, and join.
-  Expenses are visible only after joining. Share links only with people you want in the group.
+  Expenses are visible only after joining. Share links only with people you want in the group. A group can hold 50 people.
 - **Contacts** lists each person once, however many groups you share, and only you can see your list. It shows who has
   signed in with Google (a green or red lamp on the G), the groups you share and when they were added. Names are typed only here; for a group you pick from the list. Those who have joined get
   an invite in the app and join with one tap; a contact's personal invite link is needed only once.
+- Expenses are listed **by date**: one row per day with its total, newest first. Tap a day to open or close it.
+  Payments between people have their own tab beside it, with how much is paid back so far and who recorded each one.
+- Adding an expense drops a coin in the slot; recording a payment sends coins from the payer to the receiver.
 - An expense can have several payers, by amount or by percent. It can be split equally, by amount, by percent or by
   shares (2 for a couple, 1 for a single person).
 - An expense can have a **bill photo**. The app shrinks it on the phone and keeps it in the database, so no paid file
@@ -53,10 +59,10 @@ npm test        # money calculations
 - Each expense has a category. The app picks one from the description, and you can change it.
 - **Analysis** shows where the money went, when, and who paid more than their share, for one group or all of them.
   Groups in different currencies are never added together.
-- **Full report** can be sent as a WhatsApp summary, downloaded as a CSV file for Excel, or saved as a PDF.
+- **Full report** can be sent as a WhatsApp summary, downloaded as a CSV file for Excel, or saved as a PDF in your theme with the group's scene on top.
   The summary has no group link in it, because that link is also the invite.
 - **How it's worked out**, under Who pays whom, shows the sums behind it: each person's total, item by item, and the payments.
-- **Activity** lists everything that happened in a group and who did it: people, expenses, edits and payments.
+- **Activity** lists everything that happened in a group and who did it, with old and new values. It can show only expenses, payments or group changes.
   The app saves each line together with its change, and nobody can edit a line afterwards.
 - Any member can edit or delete any expense. Only the person in charge of a group (whoever made it) can delete it
   or remove someone who has joined. A removed person can't use the invite link again unless that is undone.

@@ -10,15 +10,17 @@ import { useContacts } from './useContacts.js';
 export default function GroupDialog({ group, me, bal, onClose }) {
   const { store, user, say, fail } = useApp();
   const { docs } = useContacts();
-  const [newName, setNewName] = useState(group.name);
   const was = group.scene ?? 'auto';
-  const [scene, setScene] = useState(was);
+  // As they were when this opened: saving one mustn't undo what someone else has changed about the other since.
+  const [first] = useState({ name: group.name, scene: was });
+  const [newName, setNewName] = useState(first.name);
+  const [scene, setScene] = useState(first.scene);
 
   const save = (e) => {
     e.preventDefault();
     const name = newName.trim();
-    if (name !== group.name) store.renameGroup(group.id, name, group.name).catch(fail);
-    if (scene !== was) store.setScene(group.id, scene, was).catch(fail);
+    if (name !== first.name && name !== group.name) store.renameGroup(group.id, name, group.name).catch(fail);
+    if (scene !== first.scene && scene !== was) store.setScene(group.id, scene, was).catch(fail);
     onClose();
   };
   const remove = async () => {

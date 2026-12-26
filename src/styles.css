@@ -92,10 +92,12 @@
 
 * { box-sizing: border-box; margin: 0; }
 ul { list-style: none; padding: 0; }
-html { background: var(--desk); transition: background 0.5s; }
+html { background: var(--desk); transition: background 0.5s; scrollbar-color: color-mix(in srgb, var(--desk-ink) 45%, transparent) var(--desk); }
 body {
+  --side: clamp(12px, 4vw, 40px);
   min-height: 100dvh;
-  padding: 16px clamp(12px, 4vw, 40px) 72px;
+  /* Clear of a phone's notch and home bar */
+  padding: max(16px, env(safe-area-inset-top)) max(var(--side), env(safe-area-inset-right)) calc(72px + env(safe-area-inset-bottom)) max(var(--side), env(safe-area-inset-left));
   background: var(--grain);
   color: var(--desk-ink);
   font: 400 1rem/1.5 Barlow, system-ui, sans-serif;
@@ -107,12 +109,13 @@ body {
 /* ---- Desk ---- */
 .topbar { display: flex; align-items: center; gap: 16px; max-width: 1080px; margin: 0 auto 20px; }
 .nameplate {
-  margin-right: auto; padding: 5px 16px 6px; border-radius: 5px;
+  display: flex; align-items: center; gap: 9px; margin-right: auto; padding: 5px 14px 6px 8px; border-radius: 5px;
   background: linear-gradient(#e9ecec, #aab3b3 48%, #c9d0d0 52%, #8f9999);
   box-shadow: 0 1px 0 #fff8 inset, 0 2px 4px rgb(0 0 0 / var(--shade));
   color: #223; font: 600 1.35rem/1.3 'Barlow Condensed', sans-serif; text-decoration: none;
   text-shadow: 0 1px 0 #fffa;
 }
+.offline { max-width: 1080px; margin: 0 auto 20px; padding: 8px 16px; border-radius: 4px; color: var(--paper-ink); background: var(--paper); box-shadow: 0 2px 5px rgb(0 0 0 / var(--shade)); text-align: center; }
 .waiting, .demo-note, .credit { text-align: center; }
 .waiting { padding: 15vh 0; }
 .demo-note, .credit { margin-top: 28px; }
@@ -185,10 +188,11 @@ body {
 
 .keybank { border: 0; padding: 0; margin: 18px 0 12px; }
 .keybank legend { padding: 0; margin-bottom: 6px; font-weight: 600; }
-.keybank > div { display: flex; border-radius: 13px; background: var(--well); box-shadow: inset 0 3px 5px rgb(0 0 0 / 0.75), 0 1px 0 rgb(255 255 255 / 0.28); }
+.keybank > div { display: flex; flex-wrap: wrap; border-radius: 13px; background: var(--well); box-shadow: inset 0 3px 5px rgb(0 0 0 / 0.75), 0 1px 0 rgb(255 255 255 / 0.28); }
 .key.latch { flex: 1; padding-inline: 2px; background: none; box-shadow: none; font-size: 1rem; }
 .key.latch:first-child { padding-left: 4px; }
 .key.latch:last-child { padding-right: 4px; }
+@media (max-width: 360px) { .key.latch { font-size: 0.875rem; } }
 .key.latch input { position: absolute; opacity: 0; }
 .key.latch > span { padding: 10px 4px 6px; gap: 4px; }
 .key.latch > span::before { content: ''; width: 18px; height: 5px; border-radius: 3px; background: #5b5648; box-shadow: inset 0 1px 1px rgb(0 0 0 / 0.6); }
@@ -205,14 +209,18 @@ body {
 .display.owing { --glow: #ff9a66; }
 .display::after { content: ''; position: absolute; inset: 0 0 55%; background: linear-gradient(rgb(255 255 255 / 0.13), rgb(255 255 255 / 0.03)); pointer-events: none; }
 .display p { font-weight: 600; }
+/* These two are sized to fit already, so a browser's larger-text setting leaves them as they are. */
+.digits, .tabbar { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 /* Long sums get smaller digits, so that they fit on a narrow phone. */
 .digits { container-type: inline-size; display: flex; align-items: baseline; justify-content: flex-end; gap: 12px; margin-top: 8px; }
 .digits b { font: 600 1.5rem/1 Barlow, sans-serif; }
 .digits span { font: 400 min(clamp(1.7rem, 8.4vw, 2.7rem), (100cqw - 60px) / (var(--length) * 0.9))/1.1 Segments, monospace; letter-spacing: 0.07em; margin-right: -0.07em; text-shadow: 0 0 14px color-mix(in srgb, var(--glow) 55%, transparent); }
 
 .desk { display: grid; gap: 34px; max-width: 1080px; margin: 0 auto; align-items: start; }
-.keypad { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.keypad .big { grid-column: 1 / -1; font-size: 1.3rem; }
+/* Two keys to a row, or one where the text is too large for two */
+.keypad { display: flex; flex-wrap: wrap; gap: 8px; }
+.keypad .key { display: grid; flex: 1 1 40%; }
+.keypad .big { flex-basis: 100%; font-size: 1.3rem; }
 .keypad .big > span { min-height: 62px; }
 
 /* ---- Recesses ---- */
@@ -299,10 +307,19 @@ body {
 .hint.note { font-weight: 400; color: inherit; }
 .hint.note + .shares { margin-top: 10px; }
 .list-head { margin: 16px 0 6px; font-size: 1.05rem; font-weight: 600; }
-.log li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; align-items: baseline; padding: 10px 0; overflow-wrap: anywhere; }
+.log li { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; gap: 0 12px; align-items: baseline; padding: 10px 0; overflow-wrap: anywhere; }
 .log b { font-weight: 600; }
 .log time { font-size: 0.92rem; font-variant-numeric: tabular-nums; }
-.log p { grid-column: 1 / -1; font-size: 0.95rem; opacity: 0.85; }
+.log p { grid-column: 2 / -1; font-size: 0.95rem; color: color-mix(in srgb, currentColor 85%, transparent); }
+.log s { opacity: 0.8; }
+.log strong { font-weight: 600; }
+.mark { position: relative; grid-row: 1 / span 9; align-self: start; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: rgb(255 255 255 / 0.12); font-size: 1.15rem; line-height: 1; }
+.mark::after {
+  position: absolute; right: -4px; bottom: -4px; width: 17px; height: 17px; border-radius: 50%; color: #fff; background: #17794c;
+  font: 700 0.8rem/17px system-ui, sans-serif; text-align: center; content: '+';
+}
+.mark.edit::after { background: #8a5a00; content: '→'; }
+.mark.gone::after { background: #b3321f; content: '×'; }
 .explain { margin-top: 10px; }
 .workings > li > b:nth-child(2), .workings details b:last-of-type { text-align: right; font-variant-numeric: tabular-nums; }
 .workings details { grid-column: 1 / -1; }
@@ -421,12 +438,40 @@ body {
 .line-main, .line-sub, .receipt-total { display: flex; justify-content: space-between; gap: 14px; }
 .line-main { font-weight: 600; }
 .line-main span:first-child { overflow-wrap: anywhere; }
-.line-main span:last-child, .line-sub span:last-child { text-align: right; }
+.line-main span:last-child, .line-sub span + span { text-align: right; }
 .line-main span:last-child { white-space: nowrap; }
-.line-sub { color: var(--paper-dim); font-size: 0.875rem; }
+.line-sub { color: var(--paper-dim); font-size: 0.875rem; overflow-wrap: anywhere; }
+.line-sub span + span { overflow-wrap: normal; }
+.payments .line-sub span + span { white-space: nowrap; }
 .line-sub .plus { color: var(--plus); }
 .line-sub .minus { color: var(--minus); }
-.receipt-total { padding: 14px 6px 0; font-weight: 600; font-size: 1.05rem; }
+.receipt-total { flex-wrap: wrap; padding: 14px 6px 0; font-weight: 600; font-size: 1.05rem; }
+.receipt-total span + span, .report .receipt h3 span { margin-left: auto; }
+
+/* ---- The history: expenses with one fold per date, and payments ---- */
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 12px; border-bottom: 2px solid currentColor; }
+.tabs button { flex: 1; padding: 9px 6px; border: 2px solid var(--paper-dim); border-bottom: 0; border-radius: 9px 9px 0 0; background: rgb(0 0 0 / 0.06); color: inherit; font: inherit; cursor: pointer; }
+.tabs button[aria-pressed='true'] { border-color: currentColor; background: var(--paper); font-weight: 600; box-shadow: 0 2px 0 var(--paper); }
+.tabs small { margin-left: 4px; color: var(--paper-dim); font-size: 0.875rem; }
+.empty { padding: 24px 6px 8px; text-align: center; }
+.paid-back { padding: 14px 6px 6px; }
+.paid-back p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 14px; font-size: 0.9rem; }
+.paid-back b { font-weight: 600; white-space: nowrap; }
+.paid-back .plus { color: var(--plus); }
+.paid-back > div { height: 10px; margin-top: 6px; overflow: hidden; border-radius: 5px; background: rgb(0 0 0 / 0.13); }
+.paid-back i { display: block; height: 100%; border-radius: 5px; background: var(--plus); transition: width 0.6s; }
+.text-key { display: block; margin-left: auto; padding: 10px 6px; border: 0; background: none; color: inherit; font: inherit; font-size: 0.9rem; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.day-head {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; width: 100%; padding: 12px 6px; border: 0; border-bottom: 2px dashed var(--paper-dim);
+  background: rgb(0 0 0 / 0.05); color: inherit; font: inherit; font-weight: 600; text-align: left; cursor: pointer;
+}
+.day-head:hover { background: rgb(0 0 0 / 0.1); }
+.day-head::before { content: ''; flex: none; width: 8px; height: 8px; margin: 0 2px 0 4px; border: solid; border-width: 0 2px 2px 0; rotate: -45deg; transition: rotate 0.2s; }
+.day-head[aria-expanded='true']::before { rotate: 45deg; }
+.day-head > span { flex: 1 0 8em; }
+.day-head small { display: block; color: var(--paper-dim); font-size: 0.875rem; font-weight: 400; }
+.day-head b { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
+.day > ul { padding-left: 14px; }
 
 /* ---- Report ---- */
 .report { max-width: 720px; margin: 0 auto; }
@@ -436,6 +481,7 @@ body {
 .report .receipt { margin-top: -8px; padding-top: 44px; filter: none; }
 .report .receipt h2 { margin-top: 30px; padding-bottom: 8px; text-align: left; }
 .report .receipt h2:first-child { margin-top: 0; }
+.report .receipt h3 { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 14px; padding: 18px 6px 8px; border-bottom: 1px solid var(--paper-dim); font-size: 1rem; font-weight: 600; }
 .report .line { cursor: auto; animation: none; }
 .report .line:hover { background: none; }
 .report .line-main .plus { color: var(--plus); }
@@ -467,6 +513,8 @@ body {
 .backdrop svg { display: block; width: 100%; height: 100%; }
 .scene svg { height: max(300px, 25vw); }
 .desk:has(> .scene) { margin-top: clamp(148px, 13vw, 240px); }
+.report:has(> .scene) .machine { margin-top: clamp(56px, 11vw, 104px); }
+html:has(.scene) { background: var(--ground); }
 body:has(.scene) { background: none; }
 body:has(.scene) .demo-note { width: fit-content; margin-inline: auto; padding: 4px 14px; border-radius: 6px; background: var(--desk); }
 .moving .drift { animation: drift 90s ease-in-out infinite alternate; }
@@ -496,16 +544,19 @@ body:has(.scene) .demo-note { width: fit-content; margin-inline: auto; padding: 
 @keyframes float { from { transform: translateY(4px); } to { transform: translateY(-7px); } }
 
 /* ---- Dialog ---- */
-dialog.machine { width: min(500px, calc(100vw - 20px)); max-height: calc(100dvh - 28px); margin: auto; padding: 0; overflow: auto; animation: drop 0.5s var(--spring); }
+dialog.machine { position: fixed; width: min(500px, calc(100vw - 20px)); max-height: calc(100dvh - 28px); margin: auto; padding: 0; overflow: auto; animation: drop 0.5s var(--spring); }
 @keyframes drop { from { transform: translateY(40px) scale(0.96); opacity: 0; } }
 dialog.photo-view { width: fit-content; max-width: calc(100vw - 20px); min-width: min(320px, calc(100vw - 20px)); }
 .photo-view img { display: block; max-width: 100%; margin: auto; border-radius: 6px; }
 .photo-view .dialog-body { padding: 16px; }
+dialog { scrollbar-color: color-mix(in srgb, var(--panel-ink) 45%, transparent) transparent; }
 dialog::backdrop { background: rgb(6 16 17 / 0.62); }
+html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: stable; } /* the page behind stays where it is */
 .dialog-body { padding: clamp(18px, 5vw, 28px); padding-bottom: 30px; }
 .dialog-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
 
-.notice-area { position: fixed; inset: auto 12px 18px; z-index: 5; display: grid; place-items: center; pointer-events: none; }
+.notice-area { position: fixed; inset: auto 12px calc(18px + env(safe-area-inset-bottom)); z-index: 5; display: grid; place-items: center; pointer-events: none; }
+:has(dialog[open]) > .notice-area { visibility: hidden; } /* the open window shows it */
 .notice {
   max-width: 520px; padding: 12px 18px; border-radius: 4px; background: var(--paper); color: var(--paper-ink);
   box-shadow: 0 8px 20px rgb(0 0 0 / 0.5); animation: drop 0.45s var(--spring);
@@ -520,25 +571,83 @@ dialog::backdrop { background: rgb(6 16 17 / 0.62); }
   .pull { display: none; }
   .receipt { margin-inline: 14px; }
 }
+@media (max-width: 340px) {
+  .log li { grid-template-columns: 38px minmax(0, 1fr); }
+  .log time { grid-column: 2; }
+}
+/* A small phone with everything enlarged */
+@media (max-width: 279px) {
+  .machine { padding-inline: 14px; }
+  .display { padding-inline: 12px; }
+  .key > span { padding-inline: 8px; }
+  .receipt { margin-inline: 2px; padding-inline: 10px; }
+}
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; }
+  *, *::before, *::after { animation: none !important; }
   .moving .fall { translate: 0 calc(var(--i) * 15px); }
 }
 
+/* ---- A report as a PDF: the theme's colours, with the group's scene on top of the first page ---- */
 @page { margin: 12mm; }
 @media print {
-  /* Always the Day colours, so a report saved at night still prints dark on white. */
-  :root[data-theme] {
-    --body-hi: #3c777b; --body: #2b5f63; --body-lo: #1f4a4e; --panel-ink: #eef6f3;
-    --paper: #fff; --paper-ink: #23292b; --paper-dim: #5d6668; --plus: #12663f; --minus: #a5341f;
-  }
-  * { print-color-adjust: exact; -webkit-print-color-adjust: exact; animation: none !important; }
-  html, body { background: none; }
-  body { min-height: 0; padding: 0; }
-  .scene, .topbar, .demo-note, .credit, .notice-area, .tabbar, .report-keys, .chart-tip { display: none; }
+  * { print-color-adjust: exact; -webkit-print-color-adjust: exact; animation: none !important; box-shadow: none !important; text-shadow: none !important; }
+  html { background: var(--ground, var(--desk)); }
+  body { min-height: 0; padding: 0 !important; background: none !important; }
+  .topbar, .offline, .demo-note, .credit, .notice-area, .tabbar, .report-keys, .chart-tip { display: none !important; }
+  .scene { position: absolute; height: 300px; inset: 0 0 auto; }
+  .moving .fall { translate: 0 calc(var(--i) * 15px); }
   .report { max-width: none; }
-  .report .machine { background: linear-gradient(170deg, var(--body-hi), var(--body) 35%, var(--body-lo)); box-shadow: none; }
-  .report .receipt { margin: 0; padding: 26px 8px 0; background: none; mask: none; }
-  .report h2 { break-after: avoid; }
-  .report li { break-inside: avoid; }
+  .report:has(> .scene) .machine { margin-top: 150px; }
+  .report .machine { background: var(--face-sheet, linear-gradient(170deg, var(--body-hi), var(--body) 35%, var(--body-lo))); }
+  .report .receipt { margin: 14px 0 0; padding: 24px 28px; border-radius: 14px; background: var(--paper); mask: none; }
+  /* Safari ignores break-after, so each heading is made tall enough to need room for the line below it */
+  .report .receipt :is(h2, h3) { --room: 110px; display: block; break-after: avoid; break-inside: avoid; padding-bottom: var(--room); margin-bottom: calc(-1 * var(--room)); border: 0 !important; }
+  .report .receipt h3 { --room: 70px; }
+  .report .receipt h3 span { float: right; }
+  .report .receipt :is(h2, h3)::after { content: ''; display: block; clear: both; margin-top: 8px; border-bottom: 2px dashed var(--paper-dim); }
+  .report .receipt h3::after { border-bottom: 1px solid var(--paper-dim); }
+  .report li, .report-totals { break-inside: avoid; }
 }
+/* The colour goes right to the edge of the paper, with the margin repeated on every page.
+   Safari (the only one that knows this font) can't repeat it, so its pages keep a white margin. */
+@supports (box-decoration-break: clone) and (not (font: -apple-system-body)) {
+  @page { margin: 0; }
+  @media print {
+    body { padding: 12mm !important; box-decoration-break: clone; }
+    .report:has(> .scene) .machine { margin-top: 104px; }
+    .report .receipt { box-decoration-break: clone; }
+  }
+}
+
+/* ---- Coins after something is added ---- */
+.coins-area { position: fixed; z-index: 60; }
+.coins {
+  position: fixed; top: 30%; left: 50%; display: grid; justify-items: center; gap: 12px; min-width: 250px; max-width: calc(100vw - 32px); padding: 26px 24px 18px;
+  border-radius: 24px; color: #f4f1e6; background: radial-gradient(circle at 50% 30%, #2b5f63, #163a3d); box-shadow: 0 14px 34px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.25);
+  pointer-events: none; translate: -50% 0; animation: coins-show 1.9s both;
+}
+.coins p { font-size: 1.2rem; font-weight: 600; text-align: center; overflow-wrap: anywhere; animation: coins-text 0.3s 0.6s both; }
+.coins .coin { /* the opening logo has a .coin of its own */
+  display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: #6b4700; font: 700 1.35rem/1 system-ui, sans-serif;
+  background: radial-gradient(circle at 36% 28%, #ffe08a, #f0b429 55%, #c98a12); box-shadow: inset 0 0 0 3px #d99a1c, inset 0 0 0 4px #ffe6a0;
+}
+.coins-slot { height: 74px; padding: 0 30px; border-bottom: 7px solid #0b2224; clip-path: inset(-140px 0 0); }
+.coins-slot > span { display: block; animation: coins-drop 0.9s 0.1s both; }
+.coins-slot .coin { animation: coins-spin 0.33s linear 3; }
+.coins-pass { position: relative; display: flex; justify-content: space-between; width: 200px; padding-top: 30px; }
+.coins-pass > b { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; color: #163a3d; background: #e9efe9; font-size: 1.4rem; }
+.coins-pass > b:last-child { animation: coins-get 0.24s 0.55s 3; }
+.coins-pass > span { position: absolute; top: 35px; left: 5px; animation: coins-across 0.55s calc(var(--i) * 0.22s) linear both; }
+.coins-pass > span > span { display: block; animation: coins-hop 0.55s calc(var(--i) * 0.22s) both; }
+@keyframes coins-show { from { opacity: 0; scale: 0.85; } 9%, 86% { opacity: 1; scale: 1; } to { opacity: 0; } }
+@keyframes coins-text { from { opacity: 0; } }
+@keyframes coins-drop { from { transform: translateY(6px); animation-timing-function: ease-out; } 40% { transform: translateY(-20px); animation-timing-function: ease-in; } to { transform: translateY(80px); } }
+@keyframes coins-spin { 50% { transform: scaleX(0.12); } }
+@keyframes coins-get { 50% { transform: scale(1.14); } }
+@keyframes coins-across { from { transform: none; opacity: 0; } 8%, 99% { opacity: 1; } to { transform: translateX(146px); opacity: 0; } }
+@keyframes coins-hop { from { animation-timing-function: ease-out; } 50% { transform: translateY(-46px); animation-timing-function: ease-in; } }
+@media (prefers-reduced-motion: reduce) {
+  .coins-pass > span:nth-of-type(-n + 2) { display: none; }
+  .coins-pass > span { left: 78px; }
+}
+@media print { .coins { display: none; } }

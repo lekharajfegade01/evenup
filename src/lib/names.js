@@ -3,6 +3,9 @@ import { payersOf } from './money.js';
 /** How the signed-in person's own name is shown to them, wherever people are listed. */
 export const asYou = (name) => `${name} (you)`;
 
+/** The most people a group can hold, as in firestore.rules. Someone who was removed keeps their place. */
+export const MAX_PEOPLE = 50;
+
 /** For comparing names: case and extra spaces don't matter. */
 export const tidy = (s) => s.trim().replace(/\s+/g, ' ').toLowerCase();
 

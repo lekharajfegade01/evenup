@@ -92,13 +92,35 @@ export function Display({ cents, currency }) {
   );
 }
 
+/** What the app has just done or couldn't do. Every open window has its own: whatever lies under a window is dimmed and not read out. */
+export function Notice() {
+  const { notice } = useApp();
+  return (
+    <div className="notice-area" role="status">
+      {notice && <div key={notice.at} className="notice">{notice.text}</div>}
+    </div>
+  );
+}
+
+/** Stands in for something that is still loading, and says what may be wrong when that takes long. */
+export function Waiting({ className = 'waiting', children }) {
+  const [long, setLong] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setLong(true), 8000);
+    return () => clearTimeout(t);
+  }, []);
+  return <p className={className} role="status">{children}{long && ' This is taking longer than usual. Check your internet connection.'}</p>;
+}
+
 export function Dialog({ title, onClose, className = '', children }) {
   const ref = useRef(null);
+  const typed = useRef(false); // a stray tap beside a half-filled form mustn't lose it
   useEffect(() => { if (!ref.current.open) ref.current.showModal(); }, []);
   return (
     <dialog ref={ref} className={`machine ${className}`} aria-label={title}
       onClose={(e) => e.target === ref.current && onClose()} // not when a dialog opened from this one closes
-      onMouseDown={(e) => e.target === ref.current && ref.current.close()}>
+      onInput={(e) => { if (e.target.form) typed.current = true; }}
+      onMouseDown={(e) => e.target === ref.current && !typed.current && ref.current.close()}>
       <div className="dialog-body">
         <div className="dialog-head">
           <h2 className="engraved">{title}</h2>
@@ -106,6 +128,7 @@ export function Dialog({ title, onClose, className = '', children }) {
         </div>
         {children}
       </div>
+      <Notice />
     </dialog>
   );
 }

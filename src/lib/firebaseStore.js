@@ -1,16 +1,18 @@
 import { initializeApp } from 'firebase/app';
 import { GoogleAuthProvider, getAuth, onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
 import {
-  arrayRemove, arrayUnion, collection, deleteDoc, deleteField, doc, getDoc, getDocsFromServer, initializeFirestore, onSnapshot,
+  arrayRemove, arrayUnion, collection, deleteDoc, deleteField, doc, getDoc, getDocsFromServer, initializeFirestore, memoryLocalCache, onSnapshot,
   persistentLocalCache, persistentMultipleTabManager, query, setDoc, updateDoc, where, writeBatch,
 } from 'firebase/firestore';
+import { stored } from './browser.js';
 
 export function createFirebaseStore(config) {
   const app = initializeApp(config);
   const auth = getAuth(app);
   // Keeps a copy on the device, so the app opens and accepts expenses without a connection.
+  // Where the browser blocks its storage that would load nothing at all, so there it lasts only as long as the page.
   const db = initializeFirestore(app, {
-    localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+    localCache: stored(() => localStorage) ? persistentLocalCache({ tabManager: persistentMultipleTabManager() }) : memoryLocalCache(),
   });
   const groupRef = (gid) => doc(db, 'groups', gid);
   const entriesRef = (gid) => collection(db, 'groups', gid, 'entries');
@@ -35,12 +37,12 @@ export function createFirebaseStore(config) {
 
   // A brand-new group shows up locally a moment before the server knows about it, and the
   // server refuses its entries until then. Retry briefly instead of showing an error.
-  const watch = (target, onData, onError) => {
+  const watch = (target, onData, onError, options = {}) => {
     let stop = () => {};
     let timer;
     let tries = 0;
     const start = () => {
-      stop = onSnapshot(target, onData, (err) => {
+      stop = onSnapshot(target, options, onData, (err) => {
         if (err.code === 'permission-denied' && tries++ < 4) timer = setTimeout(start, 700 * tries);
         else onError(err);
       });
@@ -52,17 +54,30 @@ export function createFirebaseStore(config) {
     };
   };
 
+  // Without a connection, whatever this device hasn't seen before looks missing or empty, marked as fromCache.
+  // With this option the server's own answer always follows, even if it is the same.
+  const answered = { includeMetadataChanges: true };
+  const watchDoc = (ref, onData, onError) =>
+    watch(ref, (d) => {
+      if (d.exists()) onData(withId(d));
+      else if (!d.metadata.fromCache) onData(null);
+    }, onError, answered);
+
+  let listed; // the user whose groups the server has listed since the page was opened
+
   return {
     onUser: (cb) =>
       onAuthStateChanged(auth, (u) =>
         cb(u && { uid: u.uid, name: (u.displayName || u.email || 'Me').slice(0, 40), email: u.email })),
     signIn: () => signInWithPopup(auth, new GoogleAuthProvider()),
     signOut: () => signOut(auth),
+    /** The second thing given to `onData` is false while an empty list may only mean that there's no connection. */
     watchGroups: (uid, onData, onError) =>
-      watch(query(collection(db, 'groups'), where('memberUids', 'array-contains', uid)),
-        (s) => onData(s.docs.map(withId)), onError),
-    watchGroup: (gid, onData, onError) =>
-      watch(groupRef(gid), (d) => onData(d.exists() ? withId(d) : null), onError),
+      watch(query(collection(db, 'groups'), where('memberUids', 'array-contains', uid)), (s) => {
+        if (!s.metadata.fromCache) listed = uid;
+        onData(s.docs.map(withId), !s.empty || listed === uid);
+      }, onError, answered),
+    watchGroup: (gid, onData, onError) => watchDoc(groupRef(gid), onData, onError),
     watchEntries: (gid, onData, onError) =>
       watch(entriesRef(gid), (s) => onData(s.docs.map(withId)), onError),
     watchLog: (gid, onData, onError) =>
@@ -151,8 +166,7 @@ export function createFirebaseStore(config) {
     watchContacts: (uid, onData, onError) =>
       watch(query(collection(db, 'contacts'), where('uids', 'array-contains', uid)),
         (s) => onData(s.docs.map(withId)), onError),
-    watchContact: (cid, onData, onError) =>
-      watch(contactRef(cid), (d) => onData(d.exists() ? withId(d) : null), onError),
+    watchContact: (cid, onData, onError) => watchDoc(contactRef(cid), onData, onError),
     // The id is known at once, so that an invite link can be shown and shared right away.
     addContact: (contact) => {
       const ref = doc(collection(db, 'contacts'));

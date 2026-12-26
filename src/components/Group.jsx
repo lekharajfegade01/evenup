@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { balances, paidOf, personTotals, settlePlan } from '../lib/money.js';
 import { money, shortDate } from '../lib/format.js';
 import { asYou, payerNames } from '../lib/names.js';
-import { Display, Key, Screws, useApp } from './ui.jsx';
+import { Display, Key, Screws, Waiting, useApp } from './ui.jsx';
 import { Missing } from './Join.jsx';
 import { PhotoDialog } from './BillPhoto.jsx';
+import Coins from './Coins.jsx';
 import ExpenseDialog from './ExpenseDialog.jsx';
 import PaymentDialog from './PaymentDialog.jsx';
 import PeopleDialog from './PeopleDialog.jsx';
@@ -12,6 +13,7 @@ import GroupDialog from './GroupDialog.jsx';
 import ActivityDialog from './ActivityDialog.jsx';
 import WorkingsDialog from './WorkingsDialog.jsx';
 import Debts from './Debts.jsx';
+import History, { PaymentSide } from './History.jsx';
 import SoftGroup from './SoftGroup.jsx';
 import Report from './Report.jsx';
 import SplitChart from './SplitChart.jsx';
@@ -21,6 +23,7 @@ export default function Group({ gid, report }) {
   const { store, user, fail, soft } = useApp();
   const [group, setGroup] = useState(undefined);
   const [entries, setEntries] = useState(null);
+  const [coins, setCoins] = useState(null); // what was just added, while its animation plays
   const [open, setOpen] = useState(null); // { kind: 'expense' | 'payment' | 'people' | 'group' | 'activity' | 'workings' | 'photo', ...props }
 
   useEffect(() => store.watchGroup(gid, setGroup, (err) => {
@@ -54,13 +57,15 @@ export default function Group({ gid, report }) {
       </section>
     );
   }
-  if (!view) return <p className="waiting" role="status">Loading group…</p>;
+  if (!view) return <Waiting>Loading group…</Waiting>;
 
   if (report) return <Report group={group} {...view} />;
 
   const me = Object.keys(group.members).find((id) => group.members[id].uid === user.uid);
   const name = (id) => (id === me ? asYou(group.members[id].name) : group.members[id]?.name ?? 'Former member');
+  const recorder = (e) => name(Object.keys(group.members).find((id) => [group.members[id].uid, group.members[id].removed].includes(e.createdBy)));
   const shared = { group, me, name, bal: view.bal, onClose: () => setOpen(null) };
+  const onAdded = (what) => setCoins({ ...what, at: Date.now() });
   const cash = (v) => money(v, group.currency);
   const alone = Object.keys(view.bal).length < 2;
 
@@ -68,20 +73,21 @@ export default function Group({ gid, report }) {
   const entry = open?.entry && (entries.find((e) => e.id === open.entry.id) ?? open.entry);
   const dialogs = (
     <>
-      {open?.kind === 'expense' && <ExpenseDialog {...shared} entry={entry} />}
-      {open?.kind === 'payment' && <PaymentDialog {...shared} entries={entries} entry={entry} preset={open.preset ?? view.plan.find((p) => p.from === me || p.to === me)} />}
+      {open?.kind === 'expense' && <ExpenseDialog {...shared} entry={entry} onAdded={onAdded} />}
+      {open?.kind === 'payment' && <PaymentDialog {...shared} entries={entries} entry={entry} onAdded={onAdded} preset={open.preset ?? view.plan.find((p) => p.from === me || p.to === me)} />}
       {open?.kind === 'photo' && <PhotoDialog gid={gid} entry={entry} onClose={shared.onClose} />}
       {open?.kind === 'people' && <PeopleDialog {...shared} entries={entries} />}
       {open?.kind === 'group' && <GroupDialog {...shared} />}
       {open?.kind === 'workings' && <WorkingsDialog {...{ view, name, cash }} onClose={shared.onClose} />}
-      {open?.kind === 'activity' && <ActivityDialog group={group} entries={entries} cash={cash} onClose={shared.onClose} />}
+      {open?.kind === 'activity' && <ActivityDialog group={group} entries={entries} cash={cash} topic={open.topic} onClose={shared.onClose} />}
+      <div className="coins-area" role="status">{coins && <Coins key={coins.at} {...coins} currency={group.currency} onEnd={() => setCoins(null)} />}</div>
     </>
   );
 
   if (soft) {
     return (
       <>
-        <SoftGroup {...{ group, view, me, name, cash, alone, setOpen }} />
+        <SoftGroup {...{ group, view, me, name, cash, alone, recorder, setOpen }} />
         {dialogs}
       </>
     );
@@ -121,13 +127,12 @@ export default function Group({ gid, report }) {
         <div className="printer-slot" aria-hidden="true" />
         <div className="receipt">
           <h2>{group.name}</h2>
-          {view.rows.length === 0 && <p className="receipt-empty">Nothing here yet. Your first expense prints on this roll.</p>}
-          <ul>
-            {view.rows.map((e) => (
-              <Row key={e.id} entry={e} me={me} name={name} cash={cash}
+          <History rows={view.rows} plan={view.plan} cash={cash} onLog={() => setOpen({ kind: 'activity', topic: 'payment' })}>
+            {(e) => (
+              <Row key={e.id} entry={e} me={me} name={name} cash={cash} recorder={recorder}
                 onOpen={() => setOpen({ kind: e.type, entry: e })} />
-            ))}
-          </ul>
+            )}
+          </History>
           {view.rows.length > 0 && (
             <p className="receipt-total">
               <span>Total spent</span>
@@ -142,7 +147,7 @@ export default function Group({ gid, report }) {
   );
 }
 
-function Row({ entry: e, me, name, cash, onOpen }) {
+function Row({ entry: e, me, name, cash, recorder, onOpen }) {
   const share = e.splits[me] ?? 0;
   const net = paidOf(e, me) - share;
   const payment = e.type === 'payment';
@@ -154,8 +159,8 @@ function Row({ entry: e, me, name, cash, onOpen }) {
           <span>{cash(e.amount)}</span>
         </span>
         <span className="line-sub">
-          <span>{shortDate(e.date)}{payment ? ', payment' : `, ${payerNames(e, name)} paid`}</span>
-          {!payment && (net > 0 ? <span className="plus">you lent {cash(net)}</span>
+          <span>{payment ? `${shortDate(e.date)}, recorded by ${recorder(e)}` : `${payerNames(e, name)} paid`}</span>
+          {payment ? <PaymentSide entry={e} me={me} /> : (net > 0 ? <span className="plus">you lent {cash(net)}</span>
             : net < 0 ? <span className="minus">you owe {cash(-net)}</span>
             : <span>{!share ? 'not involved' : share === e.amount ? 'just you' : 'you paid your share'}</span>)}
         </span>

@@ -1,3 +1,5 @@
+import { stored } from './browser.js';
+
 /** The looks of the whole app. `soft` ones use the card layout with a bottom bar; `colors` paint the picker: desk, panel, main key. */
 export const THEMES = {
   day: { name: 'Day', bar: '#b7c3bf', colors: ['#b7c3bf', '#2b5f63', '#f0ad1d'] }, // bar: the phone's status bar
@@ -9,9 +11,9 @@ export const THEMES = {
 };
 
 export function savedTheme() {
-  const saved = localStorage.getItem('theme');
+  const saved = stored(() => localStorage.getItem('theme'));
   if (Object.hasOwn(THEMES, saved ?? '')) return saved;
-  const lamp = localStorage.getItem('lamp'); // the older on/off setting
+  const lamp = stored(() => localStorage.getItem('lamp')); // the older on/off setting
   if (lamp) return lamp === 'on' ? 'day' : 'night';
   return matchMedia('(prefers-color-scheme: dark)').matches ? 'night' : 'day';
 }

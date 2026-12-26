@@ -5,12 +5,13 @@ import { paidOf } from '../lib/money.js';
 import { payerNames } from '../lib/names.js';
 import { Display, Key } from './ui.jsx';
 import Debts from './Debts.jsx';
+import History, { PaymentSide } from './History.jsx';
 import Scene from './Scene.jsx';
 import SplitChart from './SplitChart.jsx';
 import TabBar, { Icon } from './TabBar.jsx';
 
 /** The group screen in the soft themes: a balance card, expense cards and a bottom bar. */
-export default function SoftGroup({ group, view, me, name, cash, alone, setOpen }) {
+export default function SoftGroup({ group, view, me, name, cash, alone, recorder, setOpen }) {
   const count = Object.values(group.members).filter((m) => !m.removed).length;
   const people = () => setOpen({ kind: 'people' });
   const add = () => setOpen({ kind: 'expense' });
@@ -43,14 +44,12 @@ export default function SoftGroup({ group, view, me, name, cash, alone, setOpen 
       </section>
 
       <section className="soft-history" aria-label="History">
-        <h2>Expenses</h2>
-        {view.rows.length === 0 && <p className="soft-card">Nothing here yet. Add your first expense.</p>}
-        <ul>
-          {view.rows.map((e) => (
-            <EntryCard key={e.id} entry={e} me={me} name={name} cash={cash}
+        <History rows={view.rows} plan={view.plan} cash={cash} onLog={() => setOpen({ kind: 'activity', topic: 'payment' })}>
+          {(e) => (
+            <EntryCard key={e.id} entry={e} me={me} name={name} cash={cash} recorder={recorder}
               onEdit={() => setOpen({ kind: e.type, entry: e })} onPhoto={() => setOpen({ kind: 'photo', entry: e })} />
-          ))}
-        </ul>
+          )}
+        </History>
       </section>
 
       {view.rows.some((e) => e.type === 'expense') && (
@@ -69,7 +68,7 @@ export default function SoftGroup({ group, view, me, name, cash, alone, setOpen 
 
 const SPLIT = { equal: 'Split equally', exact: 'Split by amount', percent: 'Split by percent', shares: 'Split by shares' };
 
-function EntryCard({ entry: e, me, name, cash, onEdit, onPhoto }) {
+function EntryCard({ entry: e, me, name, cash, recorder, onEdit, onPhoto }) {
   const [split, setSplit] = useState(false);
   const paid = paidOf(e, me);
   const mine = paid > 0;
@@ -80,10 +79,10 @@ function EntryCard({ entry: e, me, name, cash, onEdit, onPhoto }) {
   return (
     <li className={`soft-card entry ${mine && !payment ? 'mine' : ''}`}>
       <span className="emoji" aria-hidden="true">{payment ? '🤝' : emojiFor(e)}</span>
-      <h3>{title}</h3>
+      <h4>{title}</h4>
       <b>{cash(e.amount)}</b>
-      <p>{payment ? 'Payment' : `Paid by ${payerNames(e, name)} • ${SPLIT[e.mode]}`}</p>
-      <time dateTime={e.date}>{shortDate(e.date)}</time>
+      <p>{payment ? `${shortDate(e.date)}, recorded by ${recorder(e)}` : `Paid by ${payerNames(e, name)} • ${SPLIT[e.mode]}`}</p>
+      {payment && (mine || share > 0) && <p className="pill"><PaymentSide entry={e} me={me} /></p>}
       {!payment && (
         <p className={`pill ${net > 0 ? 'plus' : net < 0 ? 'minus' : ''}`}>
           {net > 0 ? `You are owed ${cash(net)}` : net < 0 ? `You owe ${cash(-net)}` : !share ? 'Not involved' : share === e.amount ? 'Just you' : 'You paid your share'}

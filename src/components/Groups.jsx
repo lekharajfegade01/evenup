@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import { balances } from '../lib/money.js';
 import { CURRENCIES, defaultCurrency, money } from '../lib/format.js';
 import { declineInvite, inviteContact } from '../lib/contacts.js';
+import { MAX_PEOPLE } from '../lib/names.js';
 import { isDemo, newId } from '../lib/store.js';
-import { Dialog, Field, Key, Screws, useApp } from './ui.jsx';
+import { Dialog, Field, Key, Screws, Waiting, useApp } from './ui.jsx';
 import TabBar from './TabBar.jsx';
 import ContactsDialog from './ContactsDialog.jsx';
 import { GoogleMark } from './GoogleMark.jsx';
@@ -11,7 +12,7 @@ import { useContacts } from './useContacts.js';
 
 export default function Groups() {
   const { store, user, say, fail, soft } = useApp();
-  const { groups, docs, contacts, ready, invites } = useContacts();
+  const { groups, known, docs, contacts, ready, invites } = useContacts();
   const [creating, setCreating] = useState(false);
   const [listing, setListing] = useState(false);
   const decline = (i) => {
@@ -49,8 +50,8 @@ export default function Groups() {
           </ul>
         </section>
       )}
-      {!groups && <p className="panel-text" role="status">Loading groups…</p>}
-      {groups?.length === 0 && (
+      {!groups?.length && !known && <Waiting className="panel-text">Loading groups…</Waiting>}
+      {groups?.length === 0 && known && (
         <p className="panel-text">No groups yet. Make one for a trip, a flat or a dinner, then add what each person paid.</p>
       )}
       <ul className="drawers">
@@ -132,7 +133,7 @@ function NewGroup({ contacts, ready, onClose }) {
                 {contacts.map((c) => (
                   <label key={c.key}>
                     <input type="checkbox" className="peg" aria-label={c.name} aria-describedby={isDemo ? undefined : `google-${c.key}`} checked={picked.includes(c.key)}
-                      disabled={picked.length >= 49 && !picked.includes(c.key)}
+                      disabled={picked.length >= MAX_PEOPLE - 1 && !picked.includes(c.key)}
                       onChange={(e) => setPicked(e.target.checked ? [...picked, c.key] : picked.filter((k) => k !== c.key))} />
                     {!isDemo && <GoogleMark on={!!c.uid} id={`google-${c.key}`} />}
                     <span>{c.name}</span>

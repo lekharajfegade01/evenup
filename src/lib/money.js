@@ -2,7 +2,10 @@
 
 /** "1,234.5" -> 123450. Returns null if it isn't a plain amount with up to 2 decimals. */
 export function parseAmount(text) {
-  const clean = String(text).replace(/[,\s]/g, '');
+  const clean = String(text).replace(/\s/g, '')
+    // Much of Europe types 12.50 as 12,50. A comma between thousands always has three digits after it.
+    .replace(/^([\d.]*),(\d{1,2})$/, (_, whole, frac) => `${whole.replace(/\.(?=\d{3}(\.|$))/g, '')}.${frac}`)
+    .replace(/,/g, '');
   if (!/^(\d{1,9}(\.\d{0,2})?|\.\d{1,2})$/.test(clean)) return null;
   const [whole, frac = ''] = clean.split('.');
   return Number(whole || 0) * 100 + Number(frac.padEnd(2, '0'));

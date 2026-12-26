@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Key, Screws, useApp } from './ui.jsx';
+import { Key, Screws, Waiting, useApp } from './ui.jsx';
 
 /** Where a contact's personal invite link leads. */
 export default function Friend({ cid }) {
@@ -7,8 +7,8 @@ export default function Friend({ cid }) {
   const [contact, setContact] = useState(undefined);
   const [busy, setBusy] = useState(false);
   useEffect(() => store.watchContact(cid, setContact, (err) => {
-    setContact(null); // someone else has used it
-    if (err.code !== 'permission-denied') fail(err);
+    if (err.code === 'permission-denied') setContact(null); // someone else has used it
+    else fail(err);
   }), [store, cid, fail]);
 
   const mine = contact?.by === user.uid;
@@ -29,7 +29,7 @@ export default function Friend({ cid }) {
     }
   };
 
-  if (contact === undefined || (connected && !busy)) return <p className="waiting" role="status">Loading invite…</p>;
+  if (contact === undefined || (connected && !busy)) return <Waiting>Loading invite…</Waiting>;
   const [title, text] = !contact ? ['This invite no longer works', 'It has been used or taken back, or the link is incomplete. Ask your friend for a new one.']
     : mine ? [`This link is for ${contact.name}`, "It's your own invite, so there's nothing to do here. Send it to them."]
       : [`${contact.byName} invited you`, `Connect to split costs together. ${contact.byName} can then add you to groups without sending a link each time.`];

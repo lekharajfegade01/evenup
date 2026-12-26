@@ -7,5 +7,6 @@ import '@fontsource/ibm-plex-mono/600.css';
 import './styles.css';
 import './soft.css';
 import App from './App.jsx';
+import { Guard } from './components/Broken.jsx';
 
-createRoot(document.getElementById('root')).render(<App />);
+createRoot(document.getElementById('root')).render(<Guard><App /></Guard>);

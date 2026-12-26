@@ -1,9 +1,18 @@
+import { useLayoutEffect } from 'react';
 import { sceneOf } from '../lib/scenes.js';
 import { useApp } from './ui.jsx';
 
 /** The place behind a group's cards, the same for everyone in the group. */
 export default function Scene({ group }) {
   const scene = sceneOf(group);
+  const { dark } = useApp();
+  // The end of the ground also colours the pages of a PDF, which go on below the picture.
+  const ground = scene && shade(dark)(DRAWINGS[scene].ground[1]);
+  useLayoutEffect(() => {
+    if (!ground) return;
+    document.documentElement.style.setProperty('--ground', ground);
+    return () => document.documentElement.style.removeProperty('--ground');
+  }, [ground]);
   return scene && <div className="scene" aria-hidden="true"><Backdrop scene={scene} wide /></div>;
 }
 
@@ -14,12 +23,14 @@ const spread = (n, draw) => Array.from({ length: n }, (_, i) => draw(i));
 const NIGHT = [0.42, 0.42, 0.6]; // how much red, green and blue is left after dark
 const darker = (hex) => `rgb(${NIGHT.map((left, i) => Math.round(parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) * left)).join(' ')})`;
 
+const shade = (dark) => (color) => (dark ? darker(color) : color);
+
 /** One scene, by day in the light themes and by night in the dark ones. Without `wide` it is a small still picture. */
 export function Backdrop({ scene, wide }) {
   const { dark } = useApp();
   if (!scene) return <span className="backdrop" />;
   const { sky, ground, art: Art, indoors } = DRAWINGS[scene];
-  const c = (color) => (dark ? darker(color) : color);
+  const c = shade(dark);
   const [top, low] = dark && !indoors ? ['#0a1230', '#2c4576'] : sky.map(c);
   return (
     <span className={`backdrop ${wide ? 'moving' : ''}`} style={{ background: `linear-gradient(${top}, ${low} max(200px, 17vw), ${c(ground[0])} 0 max(300px, 25vw), ${c(ground[1])})` }}>

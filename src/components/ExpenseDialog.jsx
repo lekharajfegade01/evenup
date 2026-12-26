@@ -29,7 +29,7 @@ function assign(mode, typed, ids, amount, cash) {
   return { given, parts: mode === 'exact' ? given : splitParts(amount, given), hint: 'Adds up.' };
 }
 
-export default function ExpenseDialog({ group, me, name, entry, onClose }) {
+export default function ExpenseDialog({ group, me, name, entry, onAdded, onClose }) {
   const { store, user, fail } = useApp();
   // Leave out removed people, unless they are already on this entry.
   const onEntry = entry ? [entry.paidBy, ...Object.keys(entry.payers ?? {}), ...Object.keys(entry.splits)] : [];
@@ -86,8 +86,10 @@ export default function ExpenseDialog({ group, me, name, entry, onClose }) {
       createdBy: entry?.createdBy ?? user.uid,
     };
     // Not awaited: Firestore applies it on the device at once and syncs in the background.
-    if (!entry) store.addEntry(group.id, next, photo).catch(fail);
-    else if (!isSame(entry, next)) store.editEntry(group.id, entry, next, photo).catch((err) => fail(err, "Your change wasn't saved. Someone has deleted this expense."));
+    if (!entry) {
+      store.addEntry(group.id, next, photo).catch((err) => fail(err, "That wasn't saved. You, or someone on it, may have been removed from the group."));
+      onAdded({ kind: 'expense', amount });
+    } else if (!isSame(entry, next)) store.editEntry(group.id, entry, next, photo).catch((err) => fail(err, "Your change wasn't saved. Someone has deleted this expense."));
     onClose();
   };
 
@@ -114,7 +116,7 @@ export default function ExpenseDialog({ group, me, name, entry, onClose }) {
             </select>
           </Field>
           <Field label="Date">
-            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} min="2000-01-01" max="2099-12-31" required />
           </Field>
         </div>
         <Field label="Paid by">

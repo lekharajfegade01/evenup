@@ -1,11 +1,13 @@
 import { useEffect } from 'react';
-import { money, shortDate, today } from '../lib/format.js';
+import { dayTitle, money, shortDate, today } from '../lib/format.js';
 import { byCategory } from '../lib/analysis.js';
+import { byDay } from '../lib/days.js';
 import { CATEGORIES, categoryOf } from '../lib/categories.js';
 import { listNames } from '../lib/names.js';
 import { summaryText, toCsv } from '../lib/share.js';
 import { CategoryBars } from './Bars.jsx';
 import { Key, Screws } from './ui.jsx';
+import Scene from './Scene.jsx';
 import SplitChart from './SplitChart.jsx';
 
 /** Read-only summary of a group, laid out to be saved as a PDF from the browser's print window. */
@@ -16,6 +18,7 @@ export default function Report({ group, bal, plan, people, rows }) {
   const paidText = (e) => (e.payers ? listNames(Object.entries(e.payers).map(([id, v]) => `${name(id)} paid ${cash(v)}`)) : `${name(e.paidBy)} paid`);
   const history = [...rows].reverse(); // oldest first
   const expenses = history.filter((e) => e.type === 'expense');
+  const payments = history.filter((e) => e.type === 'payment');
   const total = expenses.reduce((t, e) => t + e.amount, 0);
 
   useEffect(() => {
@@ -37,6 +40,7 @@ export default function Report({ group, bal, plan, people, rows }) {
 
   return (
     <article className="report">
+      <Scene group={group} />
       <div className="report-keys">
         <Key onClick={() => { location.hash = `#/g/${group.id}`; }}>Back</Key>
         <Key className="whatsapp" onClick={whatsapp}>WhatsApp</Key>
@@ -90,25 +94,42 @@ export default function Report({ group, bal, plan, people, rows }) {
           <>
             <h2>Where the money went</h2>
             <CategoryBars totals={byCategory(expenses)} cash={cash} />
+
+            <h2>Day by day</h2>
+            {byDay(expenses).map((day) => (
+              <section key={day.date}>
+                <h3><time dateTime={day.date}>{dayTitle(day.date)}</time><span>{cash(day.total)}</span></h3>
+                <ul>
+                  {day.rows.map((e) => (
+                    <li key={e.id} className="line">
+                      <span className="line-main">
+                        <span>{e.desc}</span>
+                        <span>{cash(e.amount)}</span>
+                      </span>
+                      <span className="line-sub">{CATEGORIES[categoryOf(e)][0]}, {paidText(e)}</span>
+                      <span className="line-sub">Split: {Object.entries(e.splits).map(([id, v]) => `${name(id)} ${cash(v)}`).join(', ')}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+            <p className="receipt-total"><span>Total spent</span><span>{cash(total)}</span></p>
           </>
         )}
 
-        <h2>Everything, in order</h2>
-        <ul>
-          {history.map((e) => (
-            <li key={e.id} className="line">
-              <span className="line-main">
-                <span>{e.type === 'expense' ? e.desc : `${name(e.paidBy)} paid ${name(Object.keys(e.splits)[0])}`}</span>
-                <span>{cash(e.amount)}</span>
-              </span>
-              <span className="line-sub">{shortDate(e.date)}, {e.type === 'expense' ? `${CATEGORIES[categoryOf(e)][0]}, ${paidText(e)}` : 'payment'}</span>
-              {e.type === 'expense' && (
-                <span className="line-sub">Split: {Object.entries(e.splits).map(([id, v]) => `${name(id)} ${cash(v)}`).join(', ')}</span>
-              )}
-            </li>
-          ))}
-        </ul>
-        <p className="receipt-total"><span>Total spent</span><span>{cash(total)}</span></p>
+        {payments.length > 0 && (
+          <>
+            <h2>Payments</h2>
+            <ul>
+              {payments.map((e) => (
+                <li key={e.id} className="line">
+                  <span className="line-main"><span>{name(e.paidBy)} paid {name(Object.keys(e.splits)[0])}</span><span>{cash(e.amount)}</span></span>
+                  <span className="line-sub">{shortDate(e.date)}</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
         <p className="report-made">Made with EvenUp on {shortDate(today())}</p>
       </div>
     </article>

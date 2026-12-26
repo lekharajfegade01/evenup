@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { inviteContact, saidNo } from '../lib/contacts.js';
 import { money } from '../lib/format.js';
 import { payersOf } from '../lib/money.js';
-import { tidy } from '../lib/names.js';
+import { MAX_PEOPLE, tidy } from '../lib/names.js';
 import { isDemo, newId } from '../lib/store.js';
 import { Dialog, Field, Key, useApp } from './ui.jsx';
 import ContactsDialog from './ContactsDialog.jsx';
@@ -120,13 +120,19 @@ export default function PeopleDialog({ group, me, name, bal, entries, onClose })
         )}
         <section aria-label="Add from contacts">
           <h3 className="list-head">Add from contacts</h3>
-          {others.length > 0 && (
-            <div className="chips">
-              {others.map((c) => <Key small key={c.key} aria-label={`Add ${c.name}`} onClick={() => add(c)}>+ {c.name}{!isDemo && <GoogleMark on={!!c.uid} />}</Key>)}
-            </div>
+          {everyone.length >= MAX_PEOPLE ? (
+            <p className="hint note">This group is full. It can hold {MAX_PEOPLE} people, and anyone who left or was removed keeps their place.</p>
+          ) : (
+            <>
+              {others.length > 0 && (
+                <div className="chips">
+                  {others.map((c) => <Key small key={c.key} aria-label={`Add ${c.name}`} onClick={() => add(c)}>+ {c.name}{!isDemo && <GoogleMark on={!!c.uid} />}</Key>)}
+                </div>
+              )}
+              {contacts.length > 0 && others.length === 0 && <p className="hint note">Everyone on your contact list is already here.</p>}
+              <Key wide onClick={() => setListing(true)}>Add a new contact</Key>
+            </>
           )}
-          {contacts.length > 0 && others.length === 0 && <p className="hint note">Everyone on your contact list is already here.</p>}
-          <Key wide onClick={() => setListing(true)}>Add a new contact</Key>
         </section>
         {isDemo ? (
           <p className="panel-text">Invite links work once Firebase is connected.</p>

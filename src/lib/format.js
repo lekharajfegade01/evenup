@@ -16,6 +16,9 @@ export const shortDate = (iso) =>
     day: 'numeric', month: 'short', ...(iso.slice(0, 4) !== today().slice(0, 4) && { year: 'numeric' }),
   });
 
+/** A date with its weekday, such as "Tue, 22 Dec". */
+export const dayTitle = (iso) => `${new Date(iso + 'T12:00').toLocaleDateString(undefined, { weekday: 'short' })}, ${shortDate(iso)}`;
+
 export const defaultCurrency = () => {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone ?? '';
   if (/Kolkata|Calcutta/.test(zone)) return 'INR';

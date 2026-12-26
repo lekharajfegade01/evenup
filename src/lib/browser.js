@@ -14,3 +14,22 @@ export function inApp(agent, standalone = false) {
 export const outside = (url, browser) => (browser === 'Chrome'
   ? `${url.replace(/^https?:/, 'intent:')}#Intent;scheme=${url.split(':')[0]};package=com.android.chrome;end`
   : `x-safari-${url}`);
+
+/** Whether the text was copied. Must start inside a press; older browsers and plain http pages have no clipboard. */
+export const copyText = async (text) => {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/** What `use` gets from the browser's storage, or null where the browser blocks it: `stored(() => localStorage.theme)`. */
+export const stored = (use) => {
+  try {
+    return use() ?? null;
+  } catch {
+    return null;
+  }
+};

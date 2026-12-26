@@ -5,7 +5,7 @@ import { isSame } from '../lib/activity.js';
 import { Dialog, Field, Key, useApp } from './ui.jsx';
 import DeleteKey from './DeleteKey.jsx';
 
-export default function PaymentDialog({ group, me, name, bal, entries, entry, preset, onClose }) {
+export default function PaymentDialog({ group, me, name, bal, entries, entry, preset, onAdded, onClose }) {
   const { store, user, fail } = useApp();
   const start = entry ? { from: entry.paidBy, to: Object.keys(entry.splits)[0], amount: entry.amount } : preset;
   // Leave out removed people, unless they still owe, are owed or are on this payment.
@@ -32,13 +32,16 @@ export default function PaymentDialog({ group, me, name, bal, entries, entry, pr
   };
   // Bill photos are only kept until everyone is settled up.
   const photos = entries.filter((e) => e.photo).map((e) => e.id);
-  const clears = amount > 0 && Boolean(to) && photos.length > 0 && isEven([...entries.filter((e) => e.id !== entry?.id), next]);
+  const even = amount > 0 && Boolean(to) && isEven([...entries.filter((e) => e.id !== entry?.id), next]);
+  const clears = even && photos.length > 0;
 
   const save = (e) => {
     e.preventDefault();
     const changed = !entry || !isSame(entry, next);
-    if (!entry) store.addEntry(group.id, next).catch(fail);
-    else if (changed) store.editEntry(group.id, entry, next).catch((err) => fail(err, "Your change wasn't saved. Someone has deleted this payment."));
+    if (!entry) {
+      store.addEntry(group.id, next).catch((err) => fail(err, "That wasn't saved. You, or someone on it, may have been removed from the group."));
+      onAdded({ kind: 'payment', amount, from: name(from), to: name(to), even });
+    } else if (changed) store.editEntry(group.id, entry, next).catch((err) => fail(err, "Your change wasn't saved. Someone has deleted this payment."));
     if (changed && clears) store.clearPhotos(group.id, photos).catch(fail);
     onClose();
   };
@@ -56,7 +59,7 @@ export default function PaymentDialog({ group, me, name, bal, entries, entry, pr
             onChange={(e) => setAmountText(e.target.value)} placeholder="0.00" />
         </Field>
         <Field label="Date">
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} min="2000-01-01" max="2099-12-31" required />
         </Field>
         {clears && <p className="hint note" role="status">This settles everyone up, so {photos.length === 1 ? 'the bill photo' : `all ${photos.length} bill photos`} in this group will be deleted.</p>}
         <Key type="submit" primary wide disabled={!amount || !to}>{entry ? 'Save changes' : 'Record payment'}</Key>

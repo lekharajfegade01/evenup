@@ -13,7 +13,11 @@ const apply = (bal, plan) => {
 describe('parseAmount', () => {
   it.each([['12', 1200], ['1,234.5', 123450], ['0.07', 7], ['.5', 50], ['19.99', 1999], ['5.', 500]])(
     '%s', (text, cents) => expect(parseAmount(text)).toBe(cents));
-  it.each(['', '.', '-5', '1.234', 'abc', '1e5', '12.3.4'])('rejects "%s"', (t) => expect(parseAmount(t)).toBeNull());
+  it.each([['12,50', 1250], ['12,5', 1250], [',50', 50], ['1.234,50', 123450], ['1.234.567,8', 123456780], ['12,', 1200]])(
+    '%s, with a comma as the decimal mark', (text, cents) => expect(parseAmount(text)).toBe(cents));
+  it.each([['1,234', 123400], ['1,00,000', 10000000], ['12,34,567.89', 123456789]])(
+    '%s, with commas between thousands', (text, cents) => expect(parseAmount(text)).toBe(cents));
+  it.each(['', '.', ',', '-5', '1.234', 'abc', '1e5', '12.3.4', '12.5,0', '1,2,3.4.5'])('rejects "%s"', (t) => expect(parseAmount(t)).toBeNull());
   it('round-trips through the input format', () => {
     for (const c of [0, 1, 10, 99, 100, 1999, 123450]) expect(parseAmount(toInput(c))).toBe(c);
   });

@@ -6,10 +6,78 @@
     <meta name="theme-color" content="#2b5f63" />
     <meta name="description" content="Split shared expenses with friends and see who owes whom." />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <!-- What WhatsApp and others show under a link. They need the picture's full address. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="EvenUp" />
+    <meta property="og:description" content="Split shared expenses with friends and see who owes whom." />
+    <meta property="og:image" content="https://lekharajfegade01.github.io/evenup/preview.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
     <title>EvenUp</title>
+    <style>
+      /* The logo's story: one side has three coins and the other has one, a coin crosses over, and they're even. */
+      #splash { position: fixed; inset: 0; z-index: 99; display: grid; place-content: center; justify-items: center; background: radial-gradient(circle at 50% 42%, #2b5f63, #163a3d); transition: opacity 0.25s; }
+      #splash.gone { opacity: 0; pointer-events: none; }
+      #splash svg { width: 168px; height: 168px; overflow: visible; filter: drop-shadow(0 6px 8px rgb(0 0 0 / 0.35)); }
+      #splash p { margin: -18px 0 0; overflow: hidden; color: #f4f1e6; font: 600 3.1rem/1.25 'Barlow Condensed', system-ui, sans-serif; }
+      #splash p span { display: inline-block; animation: splash-even 0.3s 0.55s both; }
+      #splash p span + span { color: #f0b429; animation: splash-up 0.4s 1.15s cubic-bezier(0.2, 1.5, 0.5, 1) both; }
+      #splash .scale { transform-origin: 32px 40px; animation: splash-level 0.6s 0.85s cubic-bezier(0.3, 2.2, 0.5, 1) both; }
+      #splash .coin { animation: splash-drop 0.3s calc(var(--i) * 0.08s) cubic-bezier(0.3, 0, 0.6, 1) both; }
+      #splash .across { animation: splash-across 0.45s 0.55s linear both; }
+      #splash .hop { animation: splash-hop 0.45s 0.55s both; }
+      @keyframes splash-drop { from { transform: translateY(-46px); opacity: 0; } }
+      @keyframes splash-across { from { transform: translateX(-23px); } }
+      @keyframes splash-hop {
+        from { transform: translateY(-10px); animation-timing-function: ease-out; }
+        45% { transform: translateY(-24px); animation-timing-function: ease-in; }
+      }
+      @keyframes splash-level { from { transform: rotate(-9deg); } }
+      @keyframes splash-even { from { opacity: 0; } }
+      @keyframes splash-up { from { transform: translateY(100%); } }
+      @media (prefers-reduced-motion: reduce) { #splash * { animation: none !important; } }
+      @media print { #splash { display: none; } }
+      #splash-help { max-width: 20em; padding: 14px 20px 0; color: #f4f1e6; font: 1.1rem/1.45 Barlow, system-ui, sans-serif; text-align: center; }
+      #splash-help button { display: block; margin: 16px auto 0; padding: 11px 26px; border: 0; border-radius: 8px; background: #f0b429; color: #16302f; font: inherit; font-weight: 600; cursor: pointer; }
+    </style>
+    <script>
+      // Says so when the app can't start or is slow to, instead of leaving the logo there for ever.
+      // In old-style script, so that a browser too old for the app itself can still run this.
+      (function () {
+        function help(text) {
+          var splash = document.getElementById('splash');
+          if (!splash) return; // the app is open
+          splash.removeAttribute('aria-hidden');
+          var box = document.getElementById('splash-help');
+          box.hidden = false;
+          box.firstElementChild.textContent = text;
+        }
+        // A file that doesn't load only tells those who listen on the way down.
+        addEventListener('error', function (e) {
+          if (/\/assets\//.test((e.target && (e.target.src || e.target.href)) || e.filename || '')) {
+            help("EvenUp couldn't open. Check your internet connection, then try again. If that doesn't help, update your browser.");
+          }
+        }, true);
+        setTimeout(function () { help('This is taking longer than usual. Check your internet connection.'); }, 10000);
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
+    <div id="splash" aria-hidden="true">
+      <svg viewBox="0 0 64 64">
+        <path d="M32 40l5.5 9h-11z" fill="#9fb8b6"/>
+        <g class="scale">
+          <rect x="8" y="37" width="48" height="4" rx="2" fill="#9fb8b6"/>
+          <rect class="coin" style="--i:0" x="11" y="27" width="19" height="8" rx="4" fill="#f0b429"/>
+          <rect class="coin" style="--i:1" x="11" y="17" width="19" height="8" rx="4" fill="#f0b429"/>
+          <rect class="coin" style="--i:1" x="34" y="27" width="19" height="8" rx="4" fill="#e9efe9"/>
+          <g class="across"><g class="hop"><rect class="coin" style="--i:2" x="34" y="17" width="19" height="8" rx="4" fill="#f0b429"/></g></g>
+        </g>
+      </svg>
+      <p><span>Even</span><span>Up</span></p>
+      <div id="splash-help" role="alert" hidden><span></span><button type="button" onclick="location.reload()">Try again</button></div>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

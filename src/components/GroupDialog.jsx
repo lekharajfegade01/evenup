@@ -8,7 +8,8 @@ export default function GroupDialog({ group, onClose }) {
 
   const save = (e) => {
     e.preventDefault();
-    store.renameGroup(group.id, newName.trim()).catch(fail);
+    const name = newName.trim();
+    if (name !== group.name) store.renameGroup(group.id, name, group.name).catch(fail);
     onClose();
   };
   const remove = async () => {

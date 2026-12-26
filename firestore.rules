@@ -56,9 +56,10 @@ service cloud.firestore {
         && (isMemberEdit() || isOwnerEdit() || isJoining());
       allow delete: if request.auth != null && resource.data.createdBy == uid();
 
+      function group() { return get(/databases/$(database)/documents/groups/$(gid)).data; }
+      function isMember() { return request.auth != null && uid() in group().memberUids; }
+
       match /entries/{eid} {
-        function group() { return get(/databases/$(database)/documents/groups/$(gid)).data; }
-        function isMember() { return request.auth != null && uid() in group().memberUids; }
         function validEntry(e) {
           return e.keys().hasOnly(['type', 'desc', 'amount', 'paidBy', 'mode', 'splits', 'pct',
                                    'date', 'createdAt', 'createdBy'])
@@ -78,6 +79,75 @@ service cloud.firestore {
         allow update: if isMember() && validEntry(request.resource.data)
           && request.resource.data.createdBy == resource.data.createdBy;
       }
+
+      // Who did what. Each line is saved together with the change it describes, signed by the
+      // person making it, and can't be edited afterwards.
+      match /log/{lid} {
+        // As the group will be once this save is done: the first line comes with the new group,
+        // and a person's "joined" line comes with their joining.
+        function groupAfter() { return getAfter(/databases/$(database)/documents/groups/$(gid)).data; }
+        function validLine(l) {
+          return l.keys().hasOnly(['kind', 'by', 'at', 'mid', 'eid', 'name', 'names', 'was', 'entry'])
+            && l.kind in ['created', 'renamed', 'person-added', 'person-renamed', 'joined', 'removed', 'restored',
+                          'added', 'edited', 'deleted']
+            && l.by == uid()
+            && l.at is int
+            && (!('name' in l) || (l.name is string && l.name.size() <= 60))
+            && (!('names' in l) || (l.names is list && l.names.size() <= 50))
+            && (!('was' in l) || (l.was is string && l.was.size() <= 60) || (l.was is map && l.was.size() <= 10))
+            && (!('entry' in l) || (l.entry is map && l.entry.size() <= 10));
+        }
+
+        allow read: if isMember();
+        allow create: if request.auth != null && uid() in groupAfter().memberUids
+          && validLine(request.resource.data);
+        // Only so that deleting a group leaves nothing behind.
+        allow delete: if request.auth != null && group().createdBy == uid();
+      }
+    }
+
+    // One record per contact, shared by at most two people: whoever made it (first in uids) and
+    // the contact, once they connect. Nobody can see anyone else's contacts.
+    match /contacts/{cid} {
+      function validContact(c) {
+        return c.keys().hasOnly(['by', 'byName', 'name', 'uids', 'groups', 'createdAt', 'via'])
+          && c.byName is string && c.byName.size() > 0 && c.byName.size() <= 40
+          && c.name is string && c.name.size() > 0 && c.name.size() <= 40
+          && c.groups is map && c.groups.size() <= 200
+          && c.createdAt is int;
+      }
+
+      // Someone's account can be put in for them only by a person who is in a group with them.
+      function isLinked(c) {
+        return c.uids.size() == 2 && c.uids[0] == uid() && c.uids[1] != uid() && c.via is string
+          && get(/databases/$(database)/documents/groups/$(c.via)).data.memberUids.hasAll(c.uids);
+      }
+
+      function changesOnly(keys) {
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+      }
+
+      function isConnecting() {
+        return resource.data.uids.size() == 1 && !(uid() in resource.data.uids)
+          && changesOnly(['uids'])
+          && request.resource.data.uids == resource.data.uids.concat([uid()]);
+      }
+
+      function isLinking() {
+        return resource.data.uids == [uid()] && changesOnly(['uids', 'via', 'groups'])
+          && isLinked(request.resource.data);
+      }
+
+      // The random 20-character id is the invite. It works for one person.
+      allow get: if request.auth != null
+        && (resource == null || resource.data.uids.size() == 1 || uid() in resource.data.uids);
+      allow list: if request.auth != null && uid() in resource.data.uids;
+      allow create: if request.auth != null && validContact(request.resource.data)
+        && request.resource.data.by == uid()
+        && (request.resource.data.uids == [uid()] || isLinked(request.resource.data));
+      allow update: if request.auth != null && validContact(request.resource.data)
+        && ((uid() in resource.data.uids && changesOnly(['name', 'byName', 'groups'])) || isConnecting() || isLinking());
+      allow delete: if request.auth != null && uid() in resource.data.uids;
     }
   }
 }

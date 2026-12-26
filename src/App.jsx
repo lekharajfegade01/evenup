@@ -5,10 +5,11 @@ import { AppContext, Dialog, Key, KeyBank, Screws } from './components/ui.jsx';
 import Groups from './components/Groups.jsx';
 import Group from './components/Group.jsx';
 import Join from './components/Join.jsx';
+import Friend from './components/Friend.jsx';
 
 const parseHash = () => {
-  const [, page, id] = location.hash.split('/');
-  return { page, id };
+  const [, page, id, mid, cid] = location.hash.split('/');
+  return { page, id, mid, cid };
 };
 
 export default function App() {
@@ -60,10 +61,11 @@ export default function App() {
 
   let screen;
   if (!store || user === undefined) screen = <p className="waiting" role="status">Loading…</p>;
-  else if (!user) screen = <SignIn onSignIn={signIn} joining={route.page === 'join'} />;
+  else if (!user) screen = <SignIn onSignIn={signIn} invite={route.page} />;
   else if (route.page === 'g' && route.id) screen = <Group key={route.id} gid={route.id} />;
   else if (route.page === 'report' && route.id) screen = <Group key={route.id} gid={route.id} report />;
-  else if (route.page === 'join' && route.id) screen = <Join key={route.id} gid={route.id} />;
+  else if (route.page === 'join' && route.id) screen = <Join key={route.id} gid={route.id} mid={route.mid} cid={route.cid} />;
+  else if (route.page === 'friend' && route.id) screen = <Friend key={route.id} cid={route.id} />;
   else screen = <Groups />;
 
   return (
@@ -86,7 +88,7 @@ export default function App() {
             <div><dt>Name</dt><dd>{user.name}</dd></div>
             <div><dt>Email</dt><dd>{user.email}</dd></div>
           </dl>
-          <p className="panel-text">People in your groups see your name. They don't see your email.</p>
+          <p className="panel-text">Your contacts and people in your groups see your name. They don't see your email.</p>
           <Key wide onClick={() => { setProfile(false); store.signOut().catch(fail); }}>Sign out</Key>
         </Dialog>
       )}
@@ -98,16 +100,18 @@ export default function App() {
   );
 }
 
-function SignIn({ onSignIn, joining }) {
+const WELCOME = {
+  join: ["You're invited to a group", 'Sign in to join it and see the shared expenses.'],
+  friend: ['A friend invited you', 'Sign in to connect with them and split costs together.'],
+};
+
+function SignIn({ onSignIn, invite }) {
+  const [title, text] = WELCOME[invite] ?? ['Split costs with friends', 'Add what everyone paid, and see who owes whom.'];
   return (
     <section className="machine narrow">
       <Screws />
-      <h1 className="engraved">{joining ? "You're invited to a group" : 'Split costs with friends'}</h1>
-      <p className="panel-text">
-        {joining
-          ? 'Sign in to join it and see the shared expenses.'
-          : "Add what everyone paid, and see who owes whom."}
-      </p>
+      <h1 className="engraved">{title}</h1>
+      <p className="panel-text">{text}</p>
       <Key primary wide onClick={onSignIn}>Sign in with Google</Key>
     </section>
   );

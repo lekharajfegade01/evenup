@@ -7,10 +7,9 @@ export const money = (cents, currency) =>
     style: 'currency', currency, minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2,
   }).format(cents / 100);
 
-export const today = () => {
-  const d = new Date();
-  return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-};
+/** The local calendar day of a moment, as YYYY-MM-DD. */
+export const dayOf = (ms) => new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+export const today = () => dayOf(Date.now());
 
 export const shortDate = (iso) =>
   new Date(iso + 'T12:00').toLocaleDateString(undefined, {

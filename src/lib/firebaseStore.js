@@ -14,6 +14,15 @@ export function createFirebaseStore(config) {
   });
   const groupRef = (gid) => doc(db, 'groups', gid);
   const entriesRef = (gid) => collection(db, 'groups', gid, 'entries');
+  const logRef = (gid) => collection(db, 'groups', gid, 'log');
+  // Every change is saved together with its line in the activity log, or not at all.
+  const save = (gid, log, change) => {
+    const batch = writeBatch(db);
+    change(batch, groupRef(gid));
+    batch.set(doc(logRef(gid)), { ...log, by: auth.currentUser.uid, at: Date.now() });
+    return batch.commit();
+  };
+  const contactRef = (cid) => doc(db, 'contacts', cid);
   const withId = (d) => ({ ...d.data(), id: d.id });
 
   // A brand-new group shows up locally a moment before the server knows about it, and the
@@ -48,34 +57,44 @@ export function createFirebaseStore(config) {
       watch(groupRef(gid), (d) => onData(d.exists() ? withId(d) : null), onError),
     watchEntries: (gid, onData, onError) =>
       watch(entriesRef(gid), (s) => onData(s.docs.map(withId)), onError),
-    createGroup: async (group) => {
-      const ref = doc(collection(db, 'groups'));
-      await setDoc(ref, group);
-      return ref.id;
+    watchLog: (gid, onData, onError) =>
+      watch(logRef(gid), (s) => onData(s.docs.map(withId)), onError),
+    createGroup: async (group, log) => {
+      const { id } = doc(collection(db, 'groups'));
+      await save(id, log, (batch, ref) => batch.set(ref, group));
+      return id;
     },
     joinGroup: (gid, mid, member) =>
-      updateDoc(groupRef(gid), {
+      save(gid, { kind: 'joined', mid, name: member.name }, (batch, ref) => batch.update(ref, {
         memberUids: arrayUnion(member.uid),
         [`members.${mid}`]: member,
         lastJoin: mid,
-      }),
-    setMember: (gid, mid, member) => updateDoc(groupRef(gid), { [`members.${mid}`]: member ?? deleteField() }),
-    renameGroup: (gid, name) => updateDoc(groupRef(gid), { name }),
+      })),
+    setMember: (gid, mid, member, log) =>
+      save(gid, { mid, ...log }, (batch, ref) => batch.update(ref, { [`members.${mid}`]: member ?? deleteField() })),
+    renameGroup: (gid, name, was) =>
+      save(gid, { kind: 'renamed', name, was }, (batch, ref) => batch.update(ref, { name })),
     // `removed` holds the person's uid if they had joined, so that it can be undone.
-    removeMember: (gid, mid, { name, uid }) =>
-      updateDoc(groupRef(gid), {
-        [`members.${mid}`]: { name, uid: null, removed: uid ?? true },
+    removeMember: (gid, mid, { name, uid, at = null }) =>
+      save(gid, { kind: 'removed', mid, name }, (batch, ref) => batch.update(ref, {
+        [`members.${mid}`]: { name, uid: null, at, removed: uid ?? true },
         ...(uid && { memberUids: arrayRemove(uid), removedUids: arrayUnion(uid) }),
-      }),
-    restoreMember: (gid, mid, { name, removed }) =>
-      updateDoc(groupRef(gid), {
-        [`members.${mid}`]: { name, uid: null },
+      })),
+    restoreMember: (gid, mid, { name, removed, at = null }) =>
+      save(gid, { kind: 'restored', mid, name }, (batch, ref) => batch.update(ref, {
+        [`members.${mid}`]: { name, uid: null, at },
         ...(removed !== true && { removedUids: arrayRemove(removed) }),
-      }),
-    saveEntry: (gid, { id, ...entry }) => setDoc(id ? doc(entriesRef(gid), id) : doc(entriesRef(gid)), entry),
-    deleteEntry: (gid, eid) => deleteDoc(doc(entriesRef(gid), eid)),
+      })),
+    addEntry: (gid, entry) => {
+      const ref = doc(entriesRef(gid));
+      return save(gid, { kind: 'added', eid: ref.id, entry }, (batch) => batch.set(ref, entry));
+    },
+    editEntry: (gid, { id, ...was }, entry) =>
+      save(gid, { kind: 'edited', eid: id, entry, was }, (batch) => batch.set(doc(entriesRef(gid), id), entry)),
+    deleteEntry: (gid, { id, ...was }) =>
+      save(gid, { kind: 'deleted', eid: id, was }, (batch) => batch.delete(doc(entriesRef(gid), id))),
     deleteGroup: async (gid) => {
-      const { docs } = await getDocs(entriesRef(gid));
+      const docs = (await Promise.all([getDocs(entriesRef(gid)), getDocs(logRef(gid))])).flatMap((s) => s.docs);
       for (let i = 0; i < docs.length; i += 400) {
         const batch = writeBatch(db);
         docs.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
@@ -83,5 +102,20 @@ export function createFirebaseStore(config) {
       }
       await deleteDoc(groupRef(gid));
     },
+    watchContacts: (uid, onData, onError) =>
+      watch(query(collection(db, 'contacts'), where('uids', 'array-contains', uid)),
+        (s) => onData(s.docs.map(withId)), onError),
+    watchContact: (cid, onData, onError) =>
+      watch(contactRef(cid), (d) => onData(d.exists() ? withId(d) : null), onError),
+    // The id is known at once, so that an invite link can be shown and shared right away.
+    addContact: (contact) => {
+      const ref = doc(collection(db, 'contacts'));
+      return { id: ref.id, saved: setDoc(ref, contact) };
+    },
+    // Keys can be paths such as `groups.abc`; null takes the value out.
+    updateContact: (cid, patch) =>
+      updateDoc(contactRef(cid), Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, v ?? deleteField()]))),
+    connectContact: (cid, uid) => updateDoc(contactRef(cid), { uids: arrayUnion(uid) }),
+    deleteContact: (cid) => deleteDoc(contactRef(cid)),
   };
 }

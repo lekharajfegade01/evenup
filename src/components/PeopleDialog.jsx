@@ -1,15 +1,20 @@
 import { useState } from 'react';
+import { inviteContact } from '../lib/contacts.js';
 import { money } from '../lib/format.js';
-import { isSelf } from '../lib/names.js';
+import { tidy } from '../lib/names.js';
 import { isDemo, newId } from '../lib/store.js';
 import { Dialog, Field, Key, useApp } from './ui.jsx';
+import ContactsDialog from './ContactsDialog.jsx';
 import DeleteKey from './DeleteKey.jsx';
+import { GoogleMark } from './GoogleMark.jsx';
+import InviteLink from './InviteLink.jsx';
+import { useContacts } from './useContacts.js';
 
 export default function PeopleDialog({ group, me, name, bal, entries, onClose }) {
-  const { store, user, say, fail } = useApp();
-  const [newName, setNewName] = useState('');
+  const { store, user, fail } = useApp();
+  const { contacts, docs } = useContacts();
+  const [listing, setListing] = useState(false);
   const [editing, setEditing] = useState(null);
-  const self = isSelf(newName, user.name, group.members[me].name);
   const used = new Set(entries.flatMap((e) => [e.paidBy, ...Object.keys(e.splits)]));
   const everyone = Object.entries(group.members);
   const active = everyone.filter(([, m]) => !m.removed);
@@ -23,109 +28,110 @@ export default function PeopleDialog({ group, me, name, bal, entries, onClose })
   // Letting people in and out is up to whoever made the group. Names nobody has claimed are open to all.
   const owner = group.createdBy === user.uid;
 
-  const add = (e) => {
-    e.preventDefault();
-    if (self) return;
-    store.setMember(group.id, newId(), { name: newName.trim(), uid: null }).catch(fail);
-    setNewName('');
+  const others = contacts.filter((c) => !c.groups.some((g) => g.id === group.id)
+    && !removed.some(([, m]) => (c.uid && m.removed === c.uid) || tidy(m.name) === tidy(c.name)));
+
+  const add = async (contact) => {
+    const mid = newId();
+    try {
+      await store.setMember(group.id, mid, { name: contact.name, uid: null, at: Date.now() }, { kind: 'person-added', name: contact.name });
+      if (contact.uid || contact.id) await inviteContact(store, user, contact, [{ id: group.id, name: group.name, mid }]).saved;
+    } catch (err) {
+      fail(err);
+    }
   };
   const rename = (id, m, to) => {
-    store.setMember(group.id, id, { ...m, name: to }).catch(fail);
+    if (to !== m.name) {
+      store.setMember(group.id, id, { ...m, name: to }, { kind: 'person-renamed', name: to, was: m.name }).catch(fail);
+    }
     setEditing(null);
   };
   const remove = (id, m) => {
     // Someone on an expense keeps their name in the group, or the sums would stop adding up.
-    const gone = m.uid || used.has(id) ? store.removeMember(group.id, id, m) : store.setMember(group.id, id, null);
+    const gone = m.uid || used.has(id) ? store.removeMember(group.id, id, m)
+      : store.setMember(group.id, id, null, { kind: 'removed', name: m.name });
     gone.catch(fail);
+    for (const d of docs ?? []) {
+      if (d.groups[group.id]?.mid === id) store.updateContact(d.id, { [`groups.${group.id}`]: null }).catch(fail);
+    }
     setEditing(null);
   };
-  const copy = () => navigator.clipboard.writeText(link)
-    .then(() => say('Invite link copied. Send it only to people you want in this group.'))
-    .catch(() => say("Couldn't copy. Select the link and copy it yourself."));
-  const message = `Join "${group.name}" on EvenUp to see our shared expenses:`;
-  const whatsapp = () => window.open(`https://wa.me/?text=${encodeURIComponent(`${message} ${link}`)}`, '_blank', 'noopener');
-  // The device's own share menu: Instagram, Messages, mail and so on.
-  const share = () => navigator.share({ title: 'EvenUp', text: message, url: link })
-    .catch((err) => { if (err.name !== 'AbortError') fail(err); });
 
   const balance = (id) => (
     <b>{bal[id] > 0 ? 'gets ' : bal[id] < 0 ? 'owes ' : ''}{bal[id] ? money(Math.abs(bal[id]), group.currency) : 'settled'}</b>
   );
 
   return (
-    <Dialog title="People" onClose={onClose}>
-      {lists.map(([heading, members]) => members.length > 0 && (
-        <section key={heading} aria-label={heading}>
-          {!isDemo && <h3 className="list-head">{heading} <small>{members.length}</small></h3>}
-          <ul className="shares">
-            {members.map(([id, m]) => (
-              <li key={id}>
-                <div>
-                  <span>{name(id)}</span>
-                  {balance(id)}
-                  {(owner || id === me || !m.uid) && (
-                    <Key small aria-label={`Edit ${name(id)}`} aria-expanded={editing === id}
-                      onClick={() => setEditing(editing === id ? null : id)}>Edit</Key>
+    <>
+      <Dialog title="People" onClose={onClose}>
+        {lists.map(([heading, members]) => members.length > 0 && (
+          <section key={heading} aria-label={heading}>
+            {!isDemo && <h3 className="list-head">{heading} <small>{members.length}</small></h3>}
+            <ul className="shares">
+              {members.map(([id, m]) => (
+                <li key={id}>
+                  <div>
+                    <span>{name(id)}{balance(id)}</span>
+                    {(owner || id === me || !m.uid) && (
+                      <Key small aria-label={`Edit ${name(id)}`} aria-expanded={editing === id}
+                        onClick={() => setEditing(editing === id ? null : id)}>Edit</Key>
+                    )}
+                  </div>
+                  {editing === id && (
+                    <EditPerson member={m} onSave={(to) => rename(id, m, to)}
+                      onRemove={id === me ? null : () => remove(id, m)} />
                   )}
-                </div>
-                {editing === id && (
-                  <EditPerson member={m} onSave={(to) => rename(id, m, to)}
-                    onRemove={id === me ? null : () => remove(id, m)} />
-                )}
-              </li>
-            ))}
-          </ul>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+        {removed.length > 0 && (
+          <section aria-label="Removed">
+            <h3 className="list-head">Removed <small>{removed.length}</small></h3>
+            <ul className="shares">
+              {removed.map(([id, m]) => (
+                <li key={id}>
+                  <div>
+                    <span>{m.name}{balance(id)}</span>
+                    {(owner || m.removed === true) && (
+                      <Key small aria-label={`Undo removing ${m.name}`}
+                        onClick={() => store.restoreMember(group.id, id, m).catch(fail)}>Undo</Key>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        <section aria-label="Add from contacts">
+          <h3 className="list-head">Add from contacts</h3>
+          {others.length > 0 && (
+            <div className="chips">
+              {others.map((c) => <Key small key={c.key} aria-label={`Add ${c.name}`} onClick={() => add(c)}>+ {c.name}{!isDemo && <GoogleMark on={!!c.uid} />}</Key>)}
+            </div>
+          )}
+          {contacts.length > 0 && others.length === 0 && <p className="hint note">Everyone on your contact list is already here.</p>}
+          <Key wide onClick={() => setListing(true)}>Add a new contact</Key>
         </section>
-      ))}
-      {removed.length > 0 && (
-        <section aria-label="Removed">
-          <h3 className="list-head">Removed <small>{removed.length}</small></h3>
-          <ul className="shares">
-            {removed.map(([id, m]) => (
-              <li key={id}>
-                <div>
-                  <span>{m.name}</span>
-                  {balance(id)}
-                  {(owner || m.removed === true) && (
-                    <Key small aria-label={`Undo removing ${m.name}`}
-                      onClick={() => store.restoreMember(group.id, id, m).catch(fail)}>Undo</Key>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      <form className="inline" onSubmit={add}>
-        <Field label="Add someone">
-          <input value={newName} onChange={(e) => setNewName(e.target.value)} maxLength={40} required pattern=".*\S.*" placeholder="Name" />
-        </Field>
-        <Key type="submit" disabled={self}>Add</Key>
-      </form>
-      {self && <p className="hint note" role="status">That's you, and you're already in this group. For a friend with the same name, add a last name.</p>}
-      {isDemo ? (
-        <p className="panel-text">Invite links work once Firebase is connected.</p>
-      ) : (
-        <>
-          <div className="inline">
-            <Field label="Invite link"><input readOnly value={link} onFocus={(e) => e.target.select()} /></Field>
-            <Key onClick={copy}>Copy</Key>
-          </div>
-          <p className="hint note">Anyone with this link can join, and can see the group's name and who is in it.</p>
-          <div className="share-keys">
-            <Key className="whatsapp" onClick={whatsapp}>WhatsApp</Key>
-            {navigator.share && <Key onClick={share}>Share…</Key>}
-          </div>
-        </>
-      )}
-    </Dialog>
+        {isDemo ? (
+          <p className="panel-text">Invite links work once Firebase is connected.</p>
+        ) : (
+          <InviteLink link={link} message={`Join "${group.name}" on EvenUp to see our shared expenses:`}
+            copied="Invite link copied. Send it only to people you want in this group.">
+            Anyone with this link can join, and can see the group's name and who is in it.
+          </InviteLink>
+        )}
+      </Dialog>
+      {listing && <ContactsDialog contacts={contacts} onClose={() => setListing(false)} />}
+    </>
   );
 }
 
 function EditPerson({ member, onSave, onRemove }) {
   const [text, setText] = useState(member.name);
   return (
-    <form className="edit-person" onSubmit={(e) => { e.preventDefault(); onSave(text.trim()); }}>
+    <form className="row-form" onSubmit={(e) => { e.preventDefault(); onSave(text.trim()); }}>
       <div className="inline">
         <Field label="Name in this group">
           <input value={text} onChange={(e) => setText(e.target.value)} maxLength={40} required pattern=".*\S.*" autoFocus />

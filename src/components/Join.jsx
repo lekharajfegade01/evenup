@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { newId } from '../lib/store.js';
 import { Key, Screws, useApp } from './ui.jsx';
 
-export default function Join({ gid }) {
+export default function Join({ gid, mid: invited, cid }) {
   const { store, user, fail } = useApp();
   const [group, setGroup] = useState(undefined);
   const [busy, setBusy] = useState(false);
@@ -17,7 +17,8 @@ export default function Join({ gid }) {
   const join = async (mid, name) => {
     setBusy(true);
     try {
-      await store.joinGroup(gid, mid, { name, uid: user.uid });
+      await store.joinGroup(gid, mid, { name, uid: user.uid, at: group.members[mid]?.at ?? (mid in group.members ? null : Date.now()) });
+      if (cid) store.updateContact(cid, { [`groups.${gid}`]: null }).catch(fail);
     } catch (err) {
       fail(err);
     }
@@ -27,12 +28,20 @@ export default function Join({ gid }) {
   if (group === undefined) return <p className="waiting" role="status">Loading invite…</p>;
   if (!group) return <Missing />;
   const open = Object.entries(group.members).filter(([, m]) => !m.uid && !m.removed);
+  const mine = open.find(([mid]) => mid === invited)?.[1];
 
   return (
     <section className="machine narrow">
       <Screws />
       <h1 className="engraved">Join {group.name}</h1>
-      {open.length > 0 && (
+      {mine && (
+        <>
+          <p className="panel-text">You're in this group as {mine.name}. Joining takes over that name and its expenses.</p>
+          <Key primary wide disabled={busy} onClick={() => join(invited, mine.name)}>Join as {mine.name}</Key>
+          <Key wide onClick={() => { location.hash = `#/join/${gid}`; }}>That's not me</Key>
+        </>
+      )}
+      {!mine && open.length > 0 && (
         <>
           <p className="panel-text">Is one of these you? Pick your name to take over its expenses.</p>
           <div className="stack">
@@ -40,9 +49,11 @@ export default function Join({ gid }) {
           </div>
         </>
       )}
-      <Key primary wide disabled={busy} onClick={() => join(newId(), user.name)}>
-        {open.length ? `None of these, join as ${user.name}` : `Join as ${user.name}`}
-      </Key>
+      {!mine && (
+        <Key primary wide disabled={busy} onClick={() => join(newId(), user.name)}>
+          {open.length ? `None of these, join as ${user.name}` : `Join as ${user.name}`}
+        </Key>
+      )}
     </section>
   );
 }

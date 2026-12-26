@@ -41,5 +41,11 @@ npm test        # money calculations
 - A payment is stored like an expense whose only share belongs to the receiver.
 - The group's random id is its invite: anyone signed in who has the link can see the group's name and members, and join.
   Expenses are visible only after joining. Share links only with people you want in the group.
+- **Contacts** lists each person once, however many groups you share, and only you can see your list. It shows who has
+  signed in with Google (a green or red lamp on the G), the groups you share and when they were added. Names are typed only here; for a group you pick from the list. Those who have joined get
+  an invite in the app and join with one tap; a contact's personal invite link is needed only once.
+- **How it's worked out**, under Who pays whom, shows the sums behind it: each person's total, item by item, and the payments.
+- **Activity** lists everything that happened in a group and who did it: people, expenses, edits and payments.
+  The app saves each line together with its change, and nobody can edit a line afterwards.
 - Any member can edit or delete any expense. Only the person who made a group can delete it
   or remove someone who has joined. A removed person can't use the invite link again unless that is undone.

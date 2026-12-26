@@ -1,7 +1,7 @@
 import { newId } from './store.js';
 
 const KEY = 'evenup.v1';
-const ME = { uid: 'me', name: 'You' };
+const ME = { uid: 'me', name: 'Me' };
 
 /** Demo mode: everything is one JSON document in this browser's localStorage. */
 export function createLocalStore() {
@@ -20,6 +20,11 @@ export function createLocalStore() {
     localStorage.setItem(KEY, JSON.stringify(db));
     notify();
   };
+  const save = (gid, log, fn) =>
+    change((db) => {
+      fn(db);
+      ((db.log ??= {})[gid] ??= []).push({ ...log, id: newId(), by: ME.uid, at: Date.now() });
+    });
   const watch = (select, onData) => {
     const run = () => onData(select(read()));
     watchers.add(run);
@@ -35,28 +40,55 @@ export function createLocalStore() {
     watchGroups: (_uid, onData) => watch((db) => Object.values(db.groups), onData),
     watchGroup: (gid, onData) => watch((db) => db.groups[gid] ?? null, onData),
     watchEntries: (gid, onData) => watch((db) => Object.values(db.entries[gid] ?? {}), onData),
-    createGroup: async (group) => {
+    watchLog: (gid, onData) => watch((db) => db.log?.[gid] ?? [], onData),
+    createGroup: async (group, log) => {
       const id = newId();
-      change((db) => (db.groups[id] = { ...group, id }));
+      save(id, log, (db) => (db.groups[id] = { ...group, id }));
       return id;
     },
     joinGroup: async () => {},
-    setMember: async (gid, mid, member) =>
-      change((db) => {
+    setMember: async (gid, mid, member, log) =>
+      save(gid, { mid, ...log }, (db) => {
         if (member) db.groups[gid].members[mid] = member;
         else delete db.groups[gid].members[mid];
       }),
-    renameGroup: async (gid, name) => change((db) => (db.groups[gid].name = name)),
-    removeMember: async (gid, mid, { name }) =>
-      change((db) => (db.groups[gid].members[mid] = { name, uid: null, removed: true })),
-    restoreMember: async (gid, mid, { name }) => change((db) => (db.groups[gid].members[mid] = { name, uid: null })),
-    saveEntry: async (gid, { id = newId(), ...entry }) =>
-      change((db) => ((db.entries[gid] ??= {})[id] = { ...entry, id })),
-    deleteEntry: async (gid, eid) => change((db) => delete db.entries[gid][eid]),
+    renameGroup: async (gid, name, was) =>
+      save(gid, { kind: 'renamed', name, was }, (db) => (db.groups[gid].name = name)),
+    removeMember: async (gid, mid, { name, at = null }) =>
+      save(gid, { kind: 'removed', mid, name }, (db) => (db.groups[gid].members[mid] = { name, uid: null, at, removed: true })),
+    restoreMember: async (gid, mid, { name, at = null }) =>
+      save(gid, { kind: 'restored', mid, name }, (db) => (db.groups[gid].members[mid] = { name, uid: null, at })),
+    addEntry: async (gid, entry) => {
+      const id = newId();
+      save(gid, { kind: 'added', eid: id, entry }, (db) => ((db.entries[gid] ??= {})[id] = { ...entry, id }));
+    },
+    editEntry: async (gid, { id, ...was }, entry) =>
+      save(gid, { kind: 'edited', eid: id, entry, was }, (db) => (db.entries[gid][id] = { ...entry, id })),
+    deleteEntry: async (gid, { id, ...was }) =>
+      save(gid, { kind: 'deleted', eid: id, was }, (db) => delete db.entries[gid][id]),
     deleteGroup: async (gid) =>
       change((db) => {
         delete db.groups[gid];
         delete db.entries[gid];
+        delete db.log?.[gid];
       }),
+    watchContacts: (_uid, onData) => watch((db) => Object.values(db.contacts ?? {}), onData),
+    watchContact: (cid, onData) => watch((db) => db.contacts?.[cid] ?? null, onData),
+    addContact: (contact) => {
+      const id = newId();
+      change((db) => ((db.contacts ??= {})[id] = { ...contact, id }));
+      return { id, saved: Promise.resolve() };
+    },
+    updateContact: async (cid, patch) =>
+      change((db) => {
+        for (const [path, value] of Object.entries(patch)) {
+          const [key, gid] = path.split('.');
+          const target = gid ? db.contacts[cid][key] : db.contacts[cid];
+          if (value === null) delete target[gid ?? key];
+          else target[gid ?? key] = value;
+        }
+      }),
+    connectContact: async () => {},
+    deleteContact: async (cid) => change((db) => delete db.contacts[cid]),
   };
 }

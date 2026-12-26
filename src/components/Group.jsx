@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { balances, personTotals, settlePlan } from '../lib/money.js';
 import { money, shortDate } from '../lib/format.js';
+import { asYou } from '../lib/names.js';
 import { Display, Key, Screws, useApp } from './ui.jsx';
 import { Missing } from './Join.jsx';
 import ExpenseDialog from './ExpenseDialog.jsx';
 import PaymentDialog from './PaymentDialog.jsx';
 import PeopleDialog from './PeopleDialog.jsx';
 import GroupDialog from './GroupDialog.jsx';
+import ActivityDialog from './ActivityDialog.jsx';
+import WorkingsDialog from './WorkingsDialog.jsx';
 import Debts from './Debts.jsx';
 import SoftGroup from './SoftGroup.jsx';
 import Report from './Report.jsx';
@@ -16,7 +19,7 @@ export default function Group({ gid, report }) {
   const { store, user, fail, theme } = useApp();
   const [group, setGroup] = useState(undefined);
   const [entries, setEntries] = useState(null);
-  const [open, setOpen] = useState(null); // { kind: 'expense' | 'payment' | 'people' | 'group', ...props }
+  const [open, setOpen] = useState(null); // { kind: 'expense' | 'payment' | 'people' | 'group' | 'activity' | 'workings', ...props }
 
   useEffect(() => store.watchGroup(gid, setGroup, (err) => {
     if (err.code === 'permission-denied') setGroup(null); // removed from the group
@@ -54,17 +57,21 @@ export default function Group({ gid, report }) {
   if (report) return <Report group={group} {...view} />;
 
   const me = Object.keys(group.members).find((id) => group.members[id].uid === user.uid);
-  const name = (id) => (id === me ? 'You' : group.members[id]?.name ?? 'Former member');
+  const name = (id) => (id === me ? asYou(group.members[id].name) : group.members[id]?.name ?? 'Former member');
   const shared = { group, me, name, bal: view.bal, onClose: () => setOpen(null) };
   const cash = (v) => money(v, group.currency);
   const alone = Object.keys(view.bal).length < 2;
 
+  // The newest copy, in case someone else changed it while the dialog is open.
+  const entry = open?.entry && (entries.find((e) => e.id === open.entry.id) ?? open.entry);
   const dialogs = (
     <>
-      {open?.kind === 'expense' && <ExpenseDialog {...shared} entry={open.entry} />}
-      {open?.kind === 'payment' && <PaymentDialog {...shared} entry={open.entry} preset={open.preset ?? view.plan.find((p) => p.from === me || p.to === me)} />}
+      {open?.kind === 'expense' && <ExpenseDialog {...shared} entry={entry} />}
+      {open?.kind === 'payment' && <PaymentDialog {...shared} entry={entry} preset={open.preset ?? view.plan.find((p) => p.from === me || p.to === me)} />}
       {open?.kind === 'people' && <PeopleDialog {...shared} entries={entries} />}
       {open?.kind === 'group' && <GroupDialog group={group} onClose={shared.onClose} />}
+      {open?.kind === 'workings' && <WorkingsDialog {...{ view, name, cash }} onClose={shared.onClose} />}
+      {open?.kind === 'activity' && <ActivityDialog group={group} entries={entries} cash={cash} onClose={shared.onClose} />}
     </>
   );
 
@@ -87,13 +94,15 @@ export default function Group({ gid, report }) {
           <Key primary className="big" onClick={() => setOpen({ kind: 'expense' })}>Add expense</Key>
           <Key onClick={() => setOpen({ kind: 'payment' })} disabled={alone}>Settle up</Key>
           <Key onClick={() => setOpen({ kind: 'people' })}>People</Key>
+          <Key onClick={() => setOpen({ kind: 'activity' })}>Activity</Key>
           <Key onClick={() => { location.hash = `#/report/${gid}`; }} disabled={!view.rows.length}>Full report</Key>
-          <Key onClick={() => setOpen({ kind: 'group' })}>Edit group</Key>
+          <Key className="across" onClick={() => setOpen({ kind: 'group' })}>Edit group</Key>
         </div>
 
         <h2 className="engraved small">Who pays whom</h2>
         <Debts group={group} plan={view.plan} me={me} name={name} cash={cash} alone={alone}
-          onPay={(preset) => setOpen({ kind: 'payment', preset })} />
+          onPay={(preset) => setOpen({ kind: 'payment', preset })}
+          onExplain={view.rows.length ? () => setOpen({ kind: 'workings' }) : null} />
 
         {view.rows.some((e) => e.type === 'expense') && (
           <>
@@ -136,11 +145,11 @@ function Row({ entry: e, me, name, cash, onOpen }) {
     <li>
       <button type="button" className="line" onClick={onOpen}>
         <span className="line-main">
-          <span>{payment ? `${name(e.paidBy)} paid ${name(Object.keys(e.splits)[0]).replace('You', 'you')}` : e.desc}</span>
+          <span>{payment ? `${name(e.paidBy)} paid ${name(Object.keys(e.splits)[0])}` : e.desc}</span>
           <span>{cash(e.amount)}</span>
         </span>
         <span className="line-sub">
-          <span>{shortDate(e.date)}{payment ? ', payment' : `, ${name(e.paidBy).replace('You', 'you')} paid`}</span>
+          <span>{shortDate(e.date)}{payment ? ', payment' : `, ${name(e.paidBy)} paid`}</span>
           {!payment && (net > 0 ? <span className="plus">you lent {cash(net)}</span>
             : net < 0 ? <span className="minus">you owe {cash(-net)}</span>
             : <span>{share ? 'just you' : 'not involved'}</span>)}

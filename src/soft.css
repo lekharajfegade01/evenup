@@ -31,7 +31,7 @@
       font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
     }
     & .topbar { max-width: 1000px; }
-    & body:has(.tabbar) .profile-key { display: none; }
+    & body:has(.tabbar .account) .profile-key { display: none; }
     & .nameplate { padding: 8px 0; background: none; box-shadow: none; color: var(--dim); font: 600 1.15rem/1.3 system-ui, sans-serif; text-shadow: none; }
 
     /* Surfaces */
@@ -41,8 +41,8 @@
     & .screws, & .printer-slot, & .pull { display: none; }
     & .engraved { font: 600 1.45rem/1.25 system-ui, sans-serif; text-shadow: none; }
     & .cabinet { padding: 0; background: none; box-shadow: none; }
-    & .tray, & .shares { background: var(--well); box-shadow: var(--in); border-radius: 14px; }
-    & .tray li + li, & .shares li + li { border-color: rgb(255 255 255 / 0.07); box-shadow: none; }
+    & .tray, & .shares, & .log, & .picks > div { background: var(--well); box-shadow: var(--in); border-radius: 14px; }
+    & .tray li + li, & .shares li + li, & .log li + li { border-color: rgb(255 255 255 / 0.07); box-shadow: none; }
 
     /* Keys: the cap is moulded out of the surface and presses into it */
     & .key {

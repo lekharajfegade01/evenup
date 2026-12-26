@@ -34,7 +34,8 @@ export default function SoftGroup({ group, view, me, name, cash, alone, setOpen 
       <section className="soft-debts">
         <h2>Who pays whom</h2>
         <Debts group={group} plan={view.plan} me={me} name={name} cash={cash} alone={alone}
-          onPay={(preset) => setOpen({ kind: 'payment', preset })} />
+          onPay={(preset) => setOpen({ kind: 'payment', preset })}
+          onExplain={view.rows.length ? () => setOpen({ kind: 'workings' }) : null} />
       </section>
 
       <section className="soft-history" aria-label="History">
@@ -55,7 +56,8 @@ export default function SoftGroup({ group, view, me, name, cash, alone, setOpen 
         </section>
       )}
 
-      <TabBar group={group} addLabel="Add expense" onAdd={add} onPeople={people} hasReport={view.rows.length > 0} />
+      <TabBar group={group} addLabel="Add expense" onAdd={add} onPeople={people}
+        onActivity={() => setOpen({ kind: 'activity' })} hasReport={view.rows.length > 0} />
     </div>
   );
 }
@@ -68,13 +70,13 @@ function EntryCard({ entry: e, me, name, cash, onEdit }) {
   const payment = e.type === 'payment';
   const share = e.splits[me] ?? 0;
   const net = (mine ? e.amount : 0) - share;
-  const title = payment ? `${name(e.paidBy)} paid ${name(Object.keys(e.splits)[0]).replace('You', 'you')}` : e.desc;
+  const title = payment ? `${name(e.paidBy)} paid ${name(Object.keys(e.splits)[0])}` : e.desc;
   return (
     <li className={`soft-card entry ${mine && !payment ? 'mine' : ''}`}>
       <span className="emoji" aria-hidden="true">{payment ? '🤝' : emojiFor(e.desc)}</span>
       <h3>{title}</h3>
       <b>{cash(e.amount)}</b>
-      <p>{payment ? 'Payment' : `Paid by ${mine ? 'you' : name(e.paidBy)} • ${SPLIT[e.mode]}`}</p>
+      <p>{payment ? 'Payment' : `Paid by ${name(e.paidBy)} • ${SPLIT[e.mode]}`}</p>
       <time dateTime={e.date}>{shortDate(e.date)}</time>
       {!payment && (
         <p className={`pill ${net > 0 ? 'plus' : net < 0 ? 'minus' : ''}`}>

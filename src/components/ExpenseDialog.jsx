@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { parseAmount, splitEqual, splitPercent, sum, toInput } from '../lib/money.js';
 import { money, today } from '../lib/format.js';
+import { isSame } from '../lib/activity.js';
 import { Dialog, Field, Key, KeyBank, useApp } from './ui.jsx';
 import DeleteKey from './DeleteKey.jsx';
 
@@ -49,15 +50,16 @@ export default function ExpenseDialog({ group, me, name, entry, onClose }) {
   const save = (e) => {
     e.preventDefault();
     if (!splits) return;
-    // Not awaited: Firestore applies it on the device at once and syncs in the background.
-    store.saveEntry(group.id, {
-      ...(entry && { id: entry.id }),
+    const next = {
       type: 'expense', desc: desc.trim(), amount, paidBy, mode, date,
       splits: Object.fromEntries(Object.entries(splits).filter(([, v]) => v > 0)),
       ...(mode === 'percent' && { pct: nonZero }),
       createdAt: entry?.createdAt ?? Date.now(),
       createdBy: entry?.createdBy ?? user.uid,
-    }).catch(fail);
+    };
+    // Not awaited: Firestore applies it on the device at once and syncs in the background.
+    if (!entry) store.addEntry(group.id, next).catch(fail);
+    else if (!isSame(entry, next)) store.editEntry(group.id, entry, next).catch(fail);
     onClose();
   };
 
@@ -115,7 +117,7 @@ export default function ExpenseDialog({ group, me, name, entry, onClose }) {
         <p className={`hint ${splits ? 'ok' : ''}`} role="status">{hint}</p>
 
         <Key type="submit" primary wide disabled={!splits}>{entry ? 'Save changes' : 'Save expense'}</Key>
-        {entry && <DeleteKey what="expense" onDelete={() => { store.deleteEntry(group.id, entry.id).catch(fail); onClose(); }} />}
+        {entry && <DeleteKey what="expense" onDelete={() => { store.deleteEntry(group.id, entry).catch(fail); onClose(); }} />}
       </form>
     </Dialog>
   );

@@ -1,27 +1,47 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { balances } from '../lib/money.js';
 import { CURRENCIES, defaultCurrency, money } from '../lib/format.js';
-import { isSelf } from '../lib/names.js';
-import { newId } from '../lib/store.js';
+import { inviteContact } from '../lib/contacts.js';
+import { isDemo, newId } from '../lib/store.js';
 import { Dialog, Field, Key, Screws, useApp } from './ui.jsx';
 import TabBar from './TabBar.jsx';
+import ContactsDialog from './ContactsDialog.jsx';
+import { GoogleKey, GoogleMark } from './GoogleMark.jsx';
+import { useContacts } from './useContacts.js';
 
 export default function Groups() {
-  const { store, user, fail, theme } = useApp();
-  const [groups, setGroups] = useState(null);
+  const { store, fail, theme } = useApp();
+  const { groups, contacts, invites } = useContacts();
   const [creating, setCreating] = useState(false);
-
-  useEffect(() => store.watchGroups(user.uid, setGroups, fail), [store, user.uid, fail]);
-
-  const sorted = useMemo(() => [...(groups ?? [])].sort((a, b) => b.createdAt - a.createdAt), [groups]);
+  const [listing, setListing] = useState(false);
+  const sorted = [...(groups ?? [])].sort((a, b) => b.createdAt - a.createdAt);
 
   return (
     <section className="machine cabinet">
       <Screws />
       <div className="cabinet-head">
         <h1 className="engraved">Your groups</h1>
-        <Key primary onClick={() => setCreating(true)}>New group</Key>
+        <div className="head-keys">
+          {theme !== 'soft' && <Key onClick={() => setListing(true)}>Contacts</Key>}
+          <Key primary onClick={() => setCreating(true)}>New group</Key>
+        </div>
       </div>
+      {invites.length > 0 && (
+        <section className="invites" aria-label="Invites">
+          <h2 className="list-head">Invites <small>{invites.length}</small></h2>
+          <ul className="shares">
+            {invites.map((i) => (
+              <li key={i.gid}>
+                <div>
+                  <span>{i.group}<b>From {i.from}</b></span>
+                  <Key small aria-label={`Dismiss ${i.group}`} onClick={() => store.updateContact(i.cid, { [`groups.${i.gid}`]: null }).catch(fail)}>Dismiss</Key>
+                  <Key small primary aria-label={`Open ${i.group}`} onClick={() => { location.hash = `#/join/${i.gid}/${i.mid}/${i.cid}`; }}>Open</Key>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {!groups && <p className="panel-text" role="status">Loading groups…</p>}
       {groups?.length === 0 && (
         <p className="panel-text">No groups yet. Make one for a trip, a flat or a dinner, then add what each person paid.</p>
@@ -29,8 +49,9 @@ export default function Groups() {
       <ul className="drawers">
         {sorted.map((g) => <Drawer key={g.id} group={g} />)}
       </ul>
-      {theme === 'soft' && <TabBar addLabel="New group" onAdd={() => setCreating(true)} />}
-      {creating && <NewGroup onClose={() => setCreating(false)} />}
+      {theme === 'soft' && <TabBar addLabel="New group" onAdd={() => setCreating(true)} onContacts={() => setListing(true)} />}
+      {listing && <ContactsDialog contacts={contacts} onClose={() => setListing(false)} />}
+      {creating && <NewGroup contacts={contacts} onClose={() => setCreating(false)} />}
     </section>
   );
 }
@@ -62,25 +83,31 @@ function Drawer({ group }) {
   );
 }
 
-function NewGroup({ onClose }) {
+function NewGroup({ contacts, onClose }) {
   const { store, user, fail } = useApp();
   const [name, setName] = useState('');
   const [currency, setCurrency] = useState(defaultCurrency);
-  const [people, setPeople] = useState('');
+  const [picked, setPicked] = useState([]);
   const [busy, setBusy] = useState(false);
-  const typed = people.split(/[,\n]/).map((n) => n.trim().slice(0, 40)).filter(Boolean);
-  const self = typed.find((n) => isSelf(n, user.name));
+  const [listing, setListing] = useState(false);
 
   const create = async (e) => {
     e.preventDefault();
     setBusy(true);
-    const names = typed.filter((n) => !isSelf(n, user.name)).slice(0, 49);
-    const members = Object.fromEntries([{ name: user.name, uid: user.uid }, ...names.map((n) => ({ name: n, uid: null }))]
-      .map((m) => [newId(), m]));
+    const people = contacts.filter((c) => picked.includes(c.key)).map((contact) => ({ contact, mid: newId() }));
+    const at = Date.now();
+    const members = Object.fromEntries([
+      [newId(), { name: user.name, uid: user.uid, at }],
+      ...people.map(({ contact, mid }) => [mid, { name: contact.name, uid: null, at }]),
+    ]);
     try {
       const id = await store.createGroup({
-        name: name.trim(), currency, members, memberUids: [user.uid], createdBy: user.uid, createdAt: Date.now(),
-      });
+        name: name.trim(), currency, members, memberUids: [user.uid], createdBy: user.uid, createdAt: at,
+      }, { kind: 'created', name: name.trim(), names: people.map((p) => p.contact.name) });
+      for (const { contact, mid } of people) {
+        // People with neither an account nor a saved contact have nowhere to see an invite.
+        if (contact.uid || contact.id) inviteContact(store, user, contact, [{ id, name: name.trim(), mid }]).saved.catch(fail);
+      }
       location.hash = `#/g/${id}`;
     } catch (err) {
       fail(err);
@@ -89,27 +116,48 @@ function NewGroup({ onClose }) {
   };
 
   return (
-    <Dialog title="New group" onClose={onClose}>
-      <form onSubmit={create}>
-        <Field label="Group name">
-          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} required pattern=".*\S.*" placeholder="Goa trip" autoFocus />
-        </Field>
-        <Field label="Friends, separated by commas">
-          <input value={people} onChange={(e) => setPeople(e.target.value)} placeholder="Asha, Sam, Lee" />
-        </Field>
-        <p className="hint note" role="status">
-          {self ? `"${self}" is you, so it won't be added again. For a friend with the same name, add a last name.`
-            : "You're added automatically, so type only your friends."}
-        </p>
-        <Field label="Currency">
-          <select value={currency} onChange={(e) => setCurrency(e.target.value)}>
-            {Object.entries(CURRENCIES).map(([code, sign]) => (
-              <option key={code} value={code}>{code === sign ? code : `${code} (${sign})`}</option>
-            ))}
-          </select>
-        </Field>
-        <Key type="submit" primary wide disabled={busy}>{busy ? 'Creating…' : 'Create group'}</Key>
-      </form>
-    </Dialog>
+    <>
+      <Dialog title="New group" onClose={onClose}>
+        <form onSubmit={create}>
+          <Field label="Group name">
+            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} required pattern=".*\S.*" placeholder="Goa trip" autoFocus />
+          </Field>
+          <fieldset className="picks">
+            <legend>Who's in it</legend>
+            {contacts.length > 0 && (
+              <div>
+                {contacts.map((c) => (
+                  <label key={c.key}>
+                    <input type="checkbox" className="peg" aria-label={c.name} aria-describedby={isDemo ? undefined : `google-${c.key}`} checked={picked.includes(c.key)}
+                      disabled={picked.length >= 49 && !picked.includes(c.key)}
+                      onChange={(e) => setPicked(e.target.checked ? [...picked, c.key] : picked.filter((k) => k !== c.key))} />
+                    {!isDemo && <GoogleMark on={!!c.uid} id={`google-${c.key}`} />}
+                    <span>{c.name}</span>
+                  </label>
+                ))}
+              </div>
+            )}
+            {!isDemo && contacts.length > 0 && <GoogleKey />}
+            <p className="hint note">
+              {contacts.length === 0 ? "You're added automatically. Add your friends to your contacts first, then pick them here."
+                : `You're added automatically.${isDemo ? '' : " Friends who are signed in get an invite in the app. Send the others the group's link."}`}
+            </p>
+            <Key wide onClick={() => setListing(true)}>Add a new contact</Key>
+          </fieldset>
+          <Field label="Currency">
+            <select value={currency} onChange={(e) => setCurrency(e.target.value)}>
+              {Object.entries(CURRENCIES).map(([code, sign]) => (
+                <option key={code} value={code}>{code === sign ? code : `${code} (${sign})`}</option>
+              ))}
+            </select>
+          </Field>
+          <Key type="submit" primary wide disabled={busy}>{busy ? 'Creating…' : 'Create group'}</Key>
+        </form>
+      </Dialog>
+      {listing && (
+        <ContactsDialog contacts={contacts} onClose={() => setListing(false)}
+          onSaved={(id, was) => setPicked((p) => (was ? p.map((k) => (k === was ? id : k)) : [...p, id]))} />
+      )}
+    </>
   );
 }

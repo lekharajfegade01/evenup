@@ -1,4 +1,8 @@
-const tidy = (s) => s.trim().replace(/\s+/g, ' ').toLowerCase();
+/** How the signed-in person's own name is shown to them, wherever people are listed. */
+export const asYou = (name) => `${name} (you)`;
+
+/** For comparing names: case and extra spaces don't matter. */
+export const tidy = (s) => s.trim().replace(/\s+/g, ' ').toLowerCase();
 
 /** Whether a typed name means the signed-in person: "me", or one of their own names in full or first name only. */
 export function isSelf(typed, ...own) {

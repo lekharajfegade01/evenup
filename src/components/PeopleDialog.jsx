@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { money } from '../lib/format.js';
+import { isSelf } from '../lib/names.js';
 import { isDemo, newId } from '../lib/store.js';
 import { Dialog, Field, Key, useApp } from './ui.jsx';
 import DeleteKey from './DeleteKey.jsx';
@@ -7,6 +8,7 @@ import DeleteKey from './DeleteKey.jsx';
 export default function PeopleDialog({ group, me, name, bal, entries, onClose }) {
   const { store, user, say, fail } = useApp();
   const [newName, setNewName] = useState('');
+  const self = isSelf(newName, user.name, group.members[me].name);
   const used = new Set(entries.flatMap((e) => [e.paidBy, ...Object.keys(e.splits)]));
   const everyone = Object.entries(group.members);
   // Nobody can join a demo group, so there it stays one list.
@@ -18,6 +20,7 @@ export default function PeopleDialog({ group, me, name, bal, entries, onClose })
 
   const add = (e) => {
     e.preventDefault();
+    if (self) return;
     store.setMember(group.id, newId(), { name: newName.trim(), uid: null }).catch(fail);
     setNewName('');
   };
@@ -62,8 +65,9 @@ export default function PeopleDialog({ group, me, name, bal, entries, onClose })
         <Field label="Add someone">
           <input value={newName} onChange={(e) => setNewName(e.target.value)} maxLength={40} required pattern=".*\S.*" placeholder="Name" />
         </Field>
-        <Key type="submit">Add</Key>
+        <Key type="submit" disabled={self}>Add</Key>
       </form>
+      {self && <p className="hint note" role="status">That's you, and you're already in this group. For a friend with the same name, add a last name.</p>}
       {isDemo ? (
         <p className="panel-text">Invite links work once Firebase is connected.</p>
       ) : (

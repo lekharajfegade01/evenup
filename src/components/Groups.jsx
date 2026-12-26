@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { balances } from '../lib/money.js';
 import { CURRENCIES, defaultCurrency, money } from '../lib/format.js';
+import { isSelf } from '../lib/names.js';
 import { newId } from '../lib/store.js';
 import { Dialog, Field, Key, Screws, useApp } from './ui.jsx';
 
@@ -65,11 +66,13 @@ function NewGroup({ onClose }) {
   const [currency, setCurrency] = useState(defaultCurrency);
   const [people, setPeople] = useState('');
   const [busy, setBusy] = useState(false);
+  const typed = people.split(/[,\n]/).map((n) => n.trim().slice(0, 40)).filter(Boolean);
+  const self = typed.find((n) => isSelf(n, user.name));
 
   const create = async (e) => {
     e.preventDefault();
     setBusy(true);
-    const names = people.split(/[,\n]/).map((n) => n.trim().slice(0, 40)).filter(Boolean).slice(0, 49);
+    const names = typed.filter((n) => !isSelf(n, user.name)).slice(0, 49);
     const members = Object.fromEntries([{ name: user.name, uid: user.uid }, ...names.map((n) => ({ name: n, uid: null }))]
       .map((m) => [newId(), m]));
     try {
@@ -92,6 +95,10 @@ function NewGroup({ onClose }) {
         <Field label="Friends, separated by commas">
           <input value={people} onChange={(e) => setPeople(e.target.value)} placeholder="Asha, Sam, Lee" />
         </Field>
+        <p className="hint note" role="status">
+          {self ? `"${self}" is you, so it won't be added again. For a friend with the same name, add a last name.`
+            : "You're added automatically, so type only your friends."}
+        </p>
         <Field label="Currency">
           <select value={currency} onChange={(e) => setCurrency(e.target.value)}>
             {Object.entries(CURRENCIES).map(([code, sign]) => (

@@ -2,6 +2,8 @@
 
 Split shared expenses with friends and see who owes whom. React app, hosted on GitHub Pages, with data in Firebase.
 
+Made by Lekharaj Fegade.
+
 Until Firebase is connected the app runs in **demo mode**: everything works, but data stays in one browser.
 
 ## 1. Connect Firebase (free, no card needed)
@@ -46,6 +48,8 @@ npm test        # money calculations
   an invite in the app and join with one tap; a contact's personal invite link is needed only once.
 - An expense can have several payers, by amount or by percent. It can be split equally, by amount, by percent or by
   shares (2 for a couple, 1 for a single person).
+- An expense can have a **bill photo**. The app shrinks it on the phone and keeps it in the database, so no paid file
+  storage is needed. The payment that settles the whole group deletes its bill photos, and says so before you save it.
 - Each expense has a category. The app picks one from the description, and you can change it.
 - **Analysis** shows where the money went, when, and who paid more than their share, for one group or all of them.
   Groups in different currencies are never added together.
@@ -54,5 +58,8 @@ npm test        # money calculations
 - **How it's worked out**, under Who pays whom, shows the sums behind it: each person's total, item by item, and the payments.
 - **Activity** lists everything that happened in a group and who did it: people, expenses, edits and payments.
   The app saves each line together with its change, and nobody can edit a line afterwards.
-- Any member can edit or delete any expense. Only the person who made a group can delete it
+- Any member can edit or delete any expense. Only the person in charge of a group (whoever made it) can delete it
   or remove someone who has joined. A removed person can't use the invite link again unless that is undone.
+- Anyone can **leave a group** from Edit group. Their name and expenses stay, and the person in charge can let them
+  back in. The person in charge picks who takes over before leaving.
+- **No thanks** turns down an invite. Whoever sent it sees the answer and can ask again.

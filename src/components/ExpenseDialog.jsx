@@ -4,6 +4,7 @@ import { money, today } from '../lib/format.js';
 import { isSame } from '../lib/activity.js';
 import { CATEGORIES, guessCategory } from '../lib/categories.js';
 import { Dialog, Field, Key, KeyBank, useApp } from './ui.jsx';
+import BillPhoto from './BillPhoto.jsx';
 import DeleteKey from './DeleteKey.jsx';
 
 const MODES = [['equal', 'Equally'], ['exact', 'Amount'], ['percent', 'Percent'], ['shares', 'Shares']];
@@ -39,6 +40,7 @@ export default function ExpenseDialog({ group, me, name, entry, onClose }) {
   const [paidBy, setPaidBy] = useState(entry?.payers ? SEVERAL : entry?.paidBy ?? me);
   const [payerMode, setPayerMode] = useState(entry?.payersPct ? 'percent' : 'exact');
   const [paid, setPaid] = useState(() => ({ exact: inputs(entry?.payers), percent: inputs(entry?.payersPct) }));
+  const [photo, setPhoto] = useState(undefined); // undefined: as it was, null: taken out
   const [date, setDate] = useState(entry?.date ?? today());
   const [mode, setMode] = useState(entry?.mode ?? 'equal');
   const [included, setIncluded] = useState(() => new Set(entry?.mode === 'equal' ? Object.keys(entry.splits) : ids));
@@ -79,12 +81,13 @@ export default function ExpenseDialog({ group, me, name, entry, onClose }) {
       ...(mode === 'shares' && { shares: split.given }),
       ...(Object.keys(paidIn).length > 1 && { payers: paidIn, ...(payerMode === 'percent' && { payersPct: payers.given }) }),
       ...(picked && { category: picked }),
+      ...(photo ? { photo: Date.now() } : photo !== null && entry?.photo && { photo: entry.photo }),
       createdAt: entry?.createdAt ?? Date.now(),
       createdBy: entry?.createdBy ?? user.uid,
     };
     // Not awaited: Firestore applies it on the device at once and syncs in the background.
-    if (!entry) store.addEntry(group.id, next).catch(fail);
-    else if (!isSame(entry, next)) store.editEntry(group.id, entry, next).catch((err) => fail(err, "Your change wasn't saved. Someone has deleted this expense."));
+    if (!entry) store.addEntry(group.id, next, photo).catch(fail);
+    else if (!isSame(entry, next)) store.editEntry(group.id, entry, next, photo).catch((err) => fail(err, "Your change wasn't saved. Someone has deleted this expense."));
     onClose();
   };
 
@@ -150,6 +153,8 @@ export default function ExpenseDialog({ group, me, name, entry, onClose }) {
           )}
           <p className={`hint ${split.parts ? 'ok' : ''}`} role="status">{split.hint}</p>
         </section>
+
+        <BillPhoto gid={group.id} entry={entry} draft={photo} onChange={setPhoto} />
 
         <Key type="submit" primary wide disabled={!ready}>{entry ? 'Save changes' : 'Save expense'}</Key>
         {entry && <DeleteKey what="expense" onDelete={() => { store.deleteEntry(group.id, entry).catch(fail); onClose(); }} />}

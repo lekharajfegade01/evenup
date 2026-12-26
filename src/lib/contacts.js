@@ -8,6 +8,10 @@ const otherName = (doc, uid) => (doc.by === uid ? doc.name : doc.byName);
 /** Which field of a saved contact holds the name this user sees. */
 export const nameField = (doc, uid) => (doc.by === uid ? 'name' : 'byName');
 
+/** Whether the person this user invited to a place in a group has answered "No thanks". */
+export const saidNo = (docs, uid, gid, mid) =>
+  docs.some(({ groups: { [gid]: i } }) => !!i?.declined && i.by === uid && i.mid === mid);
+
 /**
  * Saved contacts together with everyone in the user's groups, each person once.
  * `uid` is set once their account is known, `id` when there is a saved contact, `linked` when that
@@ -41,7 +45,7 @@ export function listContacts(docs, groups, uid) {
       for (const [mid, m] of Object.entries(g.members)) {
         if (m.removed || m.uid === uid || !m.uid === wanted) continue;
         const p = find(g, mid, m) ?? person({ name: m.name, uid: m.uid });
-        p.groups.push({ id: g.id, name: g.name, joined: !!m.uid, at: m.at ?? null });
+        p.groups.push({ id: g.id, name: g.name, joined: !!m.uid, declined: !m.uid && saidNo(docs, uid, g.id, mid), at: m.at ?? null });
         if (m.uid) p.via ??= g.id;
         else p.waiting.push({ id: g.id, name: g.name, mid });
       }
@@ -66,19 +70,29 @@ export function listContacts(docs, groups, uid) {
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** Groups that contacts have invited this user to and that they aren't in yet. */
+/** Groups that contacts have invited this user to, that they aren't in yet and haven't said no to. */
 export function listInvites(docs, groups, uid) {
   const seen = new Set(groups.map((g) => g.id));
   const invites = [];
   for (const d of docs) {
     for (const [gid, i] of Object.entries(d.groups)) {
-      if (i.by === uid || seen.has(gid)) continue;
+      if (i.by === uid || i.declined || seen.has(gid)) continue;
       seen.add(gid);
       invites.push({ cid: d.id, gid, mid: i.mid, group: i.name, from: otherName(d, uid) });
     }
   }
   return invites;
 }
+
+const myInvites = (docs, uid, gid) => docs.filter((d) => d.groups[gid] && d.groups[gid].by !== uid);
+
+/** Says no to a group. It stays on the shared record, so whoever sent the invite can see the answer. */
+export const declineInvite = (store, docs, uid, gid) => Promise.all(myInvites(docs, uid, gid)
+  .map((d) => store.updateContact(d.id, { [`groups.${gid}`]: { ...d.groups[gid], declined: true } })));
+
+/** Clears what is left of old invites, or a group this user leaves would show up as a new invite. */
+export const clearInvites = (store, docs, uid, gid) => Promise.all(myInvites(docs, uid, gid)
+  .map((d) => store.updateContact(d.id, { [`groups.${gid}`]: null })));
 
 /**
  * Saves invitations to groups for a contact, making the shared record if there is none yet.

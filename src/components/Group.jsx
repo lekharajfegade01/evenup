@@ -4,6 +4,7 @@ import { money, shortDate } from '../lib/format.js';
 import { asYou, payerNames } from '../lib/names.js';
 import { Display, Key, Screws, useApp } from './ui.jsx';
 import { Missing } from './Join.jsx';
+import { PhotoDialog } from './BillPhoto.jsx';
 import ExpenseDialog from './ExpenseDialog.jsx';
 import PaymentDialog from './PaymentDialog.jsx';
 import PeopleDialog from './PeopleDialog.jsx';
@@ -20,7 +21,7 @@ export default function Group({ gid, report }) {
   const { store, user, fail, soft } = useApp();
   const [group, setGroup] = useState(undefined);
   const [entries, setEntries] = useState(null);
-  const [open, setOpen] = useState(null); // { kind: 'expense' | 'payment' | 'people' | 'group' | 'activity' | 'workings', ...props }
+  const [open, setOpen] = useState(null); // { kind: 'expense' | 'payment' | 'people' | 'group' | 'activity' | 'workings' | 'photo', ...props }
 
   useEffect(() => store.watchGroup(gid, setGroup, (err) => {
     if (err.code === 'permission-denied') setGroup(null); // removed from the group
@@ -68,9 +69,10 @@ export default function Group({ gid, report }) {
   const dialogs = (
     <>
       {open?.kind === 'expense' && <ExpenseDialog {...shared} entry={entry} />}
-      {open?.kind === 'payment' && <PaymentDialog {...shared} entry={entry} preset={open.preset ?? view.plan.find((p) => p.from === me || p.to === me)} />}
+      {open?.kind === 'payment' && <PaymentDialog {...shared} entries={entries} entry={entry} preset={open.preset ?? view.plan.find((p) => p.from === me || p.to === me)} />}
+      {open?.kind === 'photo' && <PhotoDialog gid={gid} entry={entry} onClose={shared.onClose} />}
       {open?.kind === 'people' && <PeopleDialog {...shared} entries={entries} />}
-      {open?.kind === 'group' && <GroupDialog group={group} onClose={shared.onClose} />}
+      {open?.kind === 'group' && <GroupDialog {...shared} />}
       {open?.kind === 'workings' && <WorkingsDialog {...{ view, name, cash }} onClose={shared.onClose} />}
       {open?.kind === 'activity' && <ActivityDialog group={group} entries={entries} cash={cash} onClose={shared.onClose} />}
     </>
@@ -148,7 +150,7 @@ function Row({ entry: e, me, name, cash, onOpen }) {
     <li>
       <button type="button" className="line" onClick={onOpen}>
         <span className="line-main">
-          <span>{payment ? `${name(e.paidBy)} paid ${name(Object.keys(e.splits)[0])}` : e.desc}</span>
+          <span>{payment ? `${name(e.paidBy)} paid ${name(Object.keys(e.splits)[0])}` : e.desc}{e.photo && <span role="img" aria-label=", with a bill photo"> 📷</span>}</span>
           <span>{cash(e.amount)}</span>
         </span>
         <span className="line-sub">

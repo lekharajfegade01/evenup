@@ -48,7 +48,7 @@ export default function SoftGroup({ group, view, me, name, cash, alone, setOpen 
         <ul>
           {view.rows.map((e) => (
             <EntryCard key={e.id} entry={e} me={me} name={name} cash={cash}
-              onEdit={() => setOpen({ kind: e.type, entry: e })} />
+              onEdit={() => setOpen({ kind: e.type, entry: e })} onPhoto={() => setOpen({ kind: 'photo', entry: e })} />
           ))}
         </ul>
       </section>
@@ -69,7 +69,7 @@ export default function SoftGroup({ group, view, me, name, cash, alone, setOpen 
 
 const SPLIT = { equal: 'Split equally', exact: 'Split by amount', percent: 'Split by percent', shares: 'Split by shares' };
 
-function EntryCard({ entry: e, me, name, cash, onEdit }) {
+function EntryCard({ entry: e, me, name, cash, onEdit, onPhoto }) {
   const [split, setSplit] = useState(false);
   const paid = paidOf(e, me);
   const mine = paid > 0;
@@ -91,6 +91,7 @@ function EntryCard({ entry: e, me, name, cash, onEdit }) {
       )}
       <div className="soft-keys">
         {!payment && <Key small aria-expanded={split} aria-label={`View split: ${title}`} onClick={() => setSplit(!split)}>{split ? 'Hide split' : 'View split'}</Key>}
+        {e.photo && <Key small aria-label={`See bill: ${title}`} onClick={onPhoto}>See bill</Key>}
         <Key small aria-label={`Edit: ${title}`} onClick={onEdit}>Edit</Key>
       </div>
       {split && (

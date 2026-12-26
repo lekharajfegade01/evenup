@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { balances, parseAmount, personTotals, settlePlan, splitEqual, splitParts, sum, toInput } from './money.js';
+import { balances, isEven, parseAmount, personTotals, settlePlan, splitEqual, splitParts, sum, toInput } from './money.js';
 
 const apply = (bal, plan) => {
   const out = { ...bal };
@@ -87,4 +87,12 @@ describe('personTotals', () => {
     const bal = balances(['a', 'b', 'c'], entries);
     for (const [id, p] of Object.entries(people)) expect(p.paid - p.share + p.sent - p.received).toBe(bal[id]);
   });
+});
+
+it('knows when everyone is settled up', () => {
+  const dinner = { type: 'expense', amount: 900, paidBy: 'a', splits: { a: 300, b: 300, c: 300 } };
+  const pay = (from) => ({ type: 'payment', amount: 300, paidBy: from, splits: { a: 300 } });
+  expect(isEven([])).toBe(true);
+  expect(isEven([dinner, pay('b')])).toBe(false);
+  expect(isEven([dinner, pay('b'), pay('c')])).toBe(true);
 });

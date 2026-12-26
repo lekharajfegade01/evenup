@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { parseAmount, toInput } from '../lib/money.js';
+import { isEven, parseAmount, toInput } from '../lib/money.js';
 import { today } from '../lib/format.js';
 import { isSame } from '../lib/activity.js';
 import { Dialog, Field, Key, useApp } from './ui.jsx';
 import DeleteKey from './DeleteKey.jsx';
 
-export default function PaymentDialog({ group, me, name, bal, entry, preset, onClose }) {
+export default function PaymentDialog({ group, me, name, bal, entries, entry, preset, onClose }) {
   const { store, user, fail } = useApp();
   const start = entry ? { from: entry.paidBy, to: Object.keys(entry.splits)[0], amount: entry.amount } : preset;
   // Leave out removed people, unless they still owe, are owed or are on this payment.
@@ -25,15 +25,21 @@ export default function PaymentDialog({ group, me, name, bal, entry, preset, onC
     setFrom(id);
   };
 
+  const next = {
+    type: 'payment', desc: '', amount, paidBy: from, mode: 'exact', splits: { [to]: amount }, date,
+    createdAt: entry?.createdAt ?? Date.now(),
+    createdBy: entry?.createdBy ?? user.uid,
+  };
+  // Bill photos are only kept until everyone is settled up.
+  const photos = entries.filter((e) => e.photo).map((e) => e.id);
+  const clears = amount > 0 && Boolean(to) && photos.length > 0 && isEven([...entries.filter((e) => e.id !== entry?.id), next]);
+
   const save = (e) => {
     e.preventDefault();
-    const next = {
-      type: 'payment', desc: '', amount, paidBy: from, mode: 'exact', splits: { [to]: amount }, date,
-      createdAt: entry?.createdAt ?? Date.now(),
-      createdBy: entry?.createdBy ?? user.uid,
-    };
+    const changed = !entry || !isSame(entry, next);
     if (!entry) store.addEntry(group.id, next).catch(fail);
-    else if (!isSame(entry, next)) store.editEntry(group.id, entry, next).catch((err) => fail(err, "Your change wasn't saved. Someone has deleted this payment."));
+    else if (changed) store.editEntry(group.id, entry, next).catch((err) => fail(err, "Your change wasn't saved. Someone has deleted this payment."));
+    if (changed && clears) store.clearPhotos(group.id, photos).catch(fail);
     onClose();
   };
 
@@ -52,6 +58,7 @@ export default function PaymentDialog({ group, me, name, bal, entry, preset, onC
         <Field label="Date">
           <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
         </Field>
+        {clears && <p className="hint note" role="status">This settles everyone up, so {photos.length === 1 ? 'the bill photo' : `all ${photos.length} bill photos`} in this group will be deleted.</p>}
         <Key type="submit" primary wide disabled={!amount || !to}>{entry ? 'Save changes' : 'Record payment'}</Key>
         {entry && <DeleteKey what="payment" onDelete={() => { store.deleteEntry(group.id, entry).catch(fail); onClose(); }} />}
       </form>

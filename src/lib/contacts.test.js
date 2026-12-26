@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inviteContact, listContacts, listInvites } from './contacts.js';
+import { clearInvites, declineInvite, inviteContact, listContacts, listInvites } from './contacts.js';
 
 const me = { name: 'Me', uid: 'me' };
 const group = (id, createdAt, members) => ({ id, name: id, createdAt, members: { m0: me, ...members } });
@@ -21,7 +21,7 @@ describe('contacts', () => {
     const [c] = listContacts([doc('c1', { name: 'Ravi', createdAt: 50, groups: { A: { name: 'A', mid: 'm1', by: 'me' } } })],
       [group('A', 1, { m1: at('Ravi', 'r1', 70) }), group('B', 2, { m1: at('Ravi', null, 90) }), group('C', 3, { m1: person('Ravi') })], 'me');
     expect(c.at).toBe(50);
-    expect(c.groups).toEqual([
+    expect(c.groups).toMatchObject([
       { id: 'C', name: 'C', joined: false, at: null }, { id: 'B', name: 'B', joined: false, at: 90 }, { id: 'A', name: 'A', joined: true, at: 70 }]);
   });
 
@@ -68,6 +68,34 @@ describe('contacts', () => {
     const docs = [doc('c1', { by: 'r1', byName: 'Ravi', name: 'Me', uids: ['r1', 'me'], groups: {
       A: { name: 'Goa', mid: 'm1', by: 'r1' }, B: { name: 'Flat', mid: 'm2', by: 'r1' }, C: { name: 'Mine', mid: 'm3', by: 'me' } } })];
     expect(listInvites(docs, [group('B', 1, {})], 'me')).toEqual([{ cid: 'c1', gid: 'A', mid: 'm1', group: 'Goa', from: 'Ravi' }]);
+  });
+
+  it('keeps a no to an invite where the sender can see it, and lets them ask again', () => {
+    let docs = [doc('c1', { by: 'r1', byName: 'Ravi', name: 'Me', uids: ['r1', 'me'], groups: {
+      A: { name: 'Goa', mid: 'm1', by: 'r1' }, C: { name: 'Mine', mid: 'm3', by: 'me' } } })];
+    const store = { updateContact: async (id, patch) => {
+      docs = docs.map((d) => {
+        if (d.id !== id) return d;
+        const groups = { ...d.groups };
+        for (const [path, v] of Object.entries(patch)) {
+          if (v) groups[path.slice(7)] = v;
+          else delete groups[path.slice(7)];
+        }
+        return { ...d, groups };
+      });
+    } };
+    const ravis = { ...group('A', 1, { m1: person('Me') }), members: { m0: { name: 'Ravi', uid: 'r1' }, m1: person('Me') } };
+    const seenByRavi = () => listContacts(docs, [ravis], 'r1')[0].groups[0].declined;
+    expect(seenByRavi()).toBe(false);
+    declineInvite(store, docs, 'me', 'A');
+    expect(listInvites(docs, [], 'me')).toEqual([]);
+    expect(seenByRavi()).toBe(true);
+    inviteContact(store, { name: 'Ravi', uid: 'r1' }, { id: 'c1', uid: 'me', linked: true }, [{ id: 'A', name: 'Goa', mid: 'm1' }]);
+    expect(listInvites(docs, [], 'me')).toHaveLength(1);
+    expect(seenByRavi()).toBe(false);
+    clearInvites(store, docs, 'me', 'A');
+    clearInvites(store, docs, 'me', 'C'); // the user's own invites to others stay
+    expect(Object.keys(docs[0].groups)).toEqual(['C']);
   });
 
   it('makes, links or updates the shared record as needed', () => {

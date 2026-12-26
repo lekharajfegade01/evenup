@@ -42,6 +42,9 @@ export function splitParts(total, parts) {
 export const payersOf = (e) => e.payers ?? { [e.paidBy]: e.amount };
 export const paidOf = (e, id) => payersOf(e)[id] ?? 0;
 
+/** True when nobody owes anything any more. */
+export const isEven = (entries) => Object.values(balances([], entries)).every((v) => v === 0);
+
 /** What each person paid, their share of the expenses, and the payments they sent and received. */
 export function personTotals(ids, entries) {
   const people = Object.fromEntries(ids.map((id) => [id, { paid: 0, share: 0, sent: 0, received: 0 }]));

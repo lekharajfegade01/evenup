@@ -82,6 +82,7 @@ export default function App() {
         {user && !isDemo && <Key small className="profile-key" onClick={() => setProfile(true)}>Profile</Key>}
       </header>
       <main>{screen}</main>
+      {store && (user === null || (user && !route.page)) && <footer className="credit">Made by Lekharaj Fegade</footer>}
       {themes && (
         <Dialog title="Theme" onClose={() => setThemes(false)}>
           <Pictures label="Look of the whole app" name="theme" value={theme} onChange={pickTheme}

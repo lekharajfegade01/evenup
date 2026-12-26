@@ -46,15 +46,35 @@ service cloud.firestore {
           && request.resource.data.get('removedUids', []) is list;
       }
 
+      // Anyone can leave: they take out only themselves. Whoever is in charge has to hand the
+      // group to someone who stays.
+      function isLeaving() {
+        let mid = request.resource.data.lastLeft;
+        let before = resource.data.members;
+        let after = request.resource.data.members;
+        let staying = request.resource.data.memberUids;
+        return uid() in resource.data.memberUids
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['members', 'memberUids', 'removedUids', 'createdBy', 'lastLeft'])
+          && staying == resource.data.memberUids.removeAll([uid()])
+          && request.resource.data.removedUids == resource.data.get('removedUids', []).concat([uid()])
+          && after.diff(before).affectedKeys().hasOnly([mid])
+          && before[mid].uid == uid()
+          && after[mid].uid == null && after[mid].removed == uid() && after[mid].name == before[mid].name
+          && (uid() == resource.data.createdBy
+              ? request.resource.data.createdBy in staying
+              : request.resource.data.createdBy == resource.data.createdBy);
+      }
+
       // The random 20-character group id is the invite: whoever has the link can see the
-      // group's name and members, unless they were removed. Expenses stay closed until they join.
+      // group's name and members, unless they left or were removed. Expenses stay closed until they join.
       allow get: if request.auth != null && (resource == null || !isRemoved());
       allow list: if request.auth != null && uid() in resource.data.memberUids;
       allow create: if request.auth != null && validGroup(request.resource.data)
         && request.resource.data.createdBy == uid()
         && request.resource.data.memberUids == [uid()];
       allow update: if request.auth != null && validGroup(request.resource.data)
-        && (isMemberEdit() || isOwnerEdit() || isJoining());
+        && (isMemberEdit() || isOwnerEdit() || isJoining() || isLeaving());
       allow delete: if request.auth != null && resource.data.createdBy == uid();
 
       function group() { return get(/databases/$(database)/documents/groups/$(gid)).data; }
@@ -64,7 +84,7 @@ service cloud.firestore {
         // `payers` is there only when several people paid one bill.
         function validEntry(e) {
           return e.keys().hasOnly(['type', 'desc', 'amount', 'paidBy', 'payers', 'payersPct', 'mode', 'splits', 'pct',
-                                   'shares', 'category', 'date', 'createdAt', 'createdBy'])
+                                   'shares', 'category', 'photo', 'date', 'createdAt', 'createdBy'])
             && e.type in ['expense', 'payment']
             && e.desc is string && e.desc.size() <= 80
             && e.amount is int && e.amount > 0
@@ -73,6 +93,7 @@ service cloud.firestore {
             && e.createdAt is int
             && e.paidBy in group().members
             && (!('category' in e) || (e.category is string && e.category.size() <= 20))
+            && (!('photo' in e) || e.photo is int)
             && (!('payers' in e) || (e.payers is map && e.payers.size() > 1 && e.paidBy in e.payers
                                      && group().members.keys().hasAll(e.payers.keys())))
             && group().members.keys().hasAll(e.splits.keys());
@@ -85,6 +106,22 @@ service cloud.firestore {
           && request.resource.data.createdBy == resource.data.createdBy;
       }
 
+      // The photo of a bill, small, under its expense's id. Members delete it once the group is settled up.
+      match /photos/{eid} {
+        function hasExpense() {
+          return getAfter(/databases/$(database)/documents/groups/$(gid)/entries/$(eid)).data.get('photo', null) is int;
+        }
+        function validPhoto(p) {
+          return p.keys().hasOnly(['data', 'by', 'at'])
+            && p.data is string && p.data.size() <= 400000 && p.data[0:23] == 'data:image/jpeg;base64,'
+            && p.by == uid()
+            && p.at is int;
+        }
+
+        allow read, delete: if isMember();
+        allow create, update: if isMember() && validPhoto(request.resource.data) && hasExpense();
+      }
+
       // Who did what. Each line is saved together with the change it describes, signed by the
       // person making it, and can't be edited afterwards.
       match /log/{lid} {
@@ -93,19 +130,25 @@ service cloud.firestore {
         function groupAfter() { return getAfter(/databases/$(database)/documents/groups/$(gid)).data; }
         function validLine(l) {
           return l.keys().hasOnly(['kind', 'by', 'at', 'mid', 'eid', 'name', 'names', 'was', 'entry'])
-            && l.kind in ['created', 'renamed', 'scene', 'person-added', 'person-renamed', 'joined', 'removed', 'restored',
-                          'added', 'edited', 'deleted']
+            && l.kind in ['created', 'renamed', 'scene', 'person-added', 'person-renamed', 'joined', 'left', 'removed', 'restored',
+                          'added', 'edited', 'deleted', 'photos']
             && l.by == uid()
             && l.at is int
             && (!('name' in l) || (l.name is string && l.name.size() <= 60))
             && (!('names' in l) || (l.names is list && l.names.size() <= 50))
-            && (!('was' in l) || (l.was is string && l.was.size() <= 60) || (l.was is map && l.was.size() <= 14))
-            && (!('entry' in l) || (l.entry is map && l.entry.size() <= 14));
+            && (!('was' in l) || (l.was is string && l.was.size() <= 60) || (l.was is map && l.was.size() <= 15))
+            && (!('entry' in l) || (l.entry is map && l.entry.size() <= 15));
         }
 
         allow read: if isMember();
-        allow create: if request.auth != null && uid() in groupAfter().memberUids
-          && validLine(request.resource.data);
+        // Someone leaving is no longer in the group once their own line is saved.
+        function isLastLine() {
+          return request.resource.data.kind == 'left'
+            && uid() in group().memberUids && !(uid() in groupAfter().memberUids);
+        }
+
+        allow create: if request.auth != null && validLine(request.resource.data)
+          && ((uid() in groupAfter().memberUids && request.resource.data.kind != 'left') || isLastLine());
         // Only so that deleting a group leaves nothing behind.
         allow delete: if request.auth != null && group().createdBy == uid();
       }

@@ -1,7 +1,7 @@
 import { initializeApp } from 'firebase/app';
 import { GoogleAuthProvider, getAuth, onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
 import {
-  arrayRemove, arrayUnion, collection, deleteDoc, deleteField, doc, getDocsFromServer, initializeFirestore, onSnapshot,
+  arrayRemove, arrayUnion, collection, deleteDoc, deleteField, doc, getDoc, getDocsFromServer, initializeFirestore, onSnapshot,
   persistentLocalCache, persistentMultipleTabManager, query, setDoc, updateDoc, where, writeBatch,
 } from 'firebase/firestore';
 
@@ -15,6 +15,12 @@ export function createFirebaseStore(config) {
   const groupRef = (gid) => doc(db, 'groups', gid);
   const entriesRef = (gid) => collection(db, 'groups', gid, 'entries');
   const logRef = (gid) => collection(db, 'groups', gid, 'log');
+  // One photo per expense, under the expense's id, kept apart so that lists stay quick to load.
+  const photoRef = (gid, eid) => doc(db, 'groups', gid, 'photos', eid);
+  const setPhoto = (batch, gid, eid, data) => {
+    if (data) batch.set(photoRef(gid, eid), { data, by: auth.currentUser.uid, at: Date.now() });
+    else if (data === null) batch.delete(photoRef(gid, eid));
+  };
   // Every change is saved together with its line in the activity log, or not at all.
   const save = (gid, log, change) => {
     const batch = writeBatch(db);
@@ -24,7 +30,7 @@ export function createFirebaseStore(config) {
   };
   const contactRef = (cid) => doc(db, 'contacts', cid);
   // Parts that only some entries have: an edit takes out the ones it no longer needs.
-  const extras = ['payers', 'payersPct', 'pct', 'shares', 'category'];
+  const extras = ['payers', 'payersPct', 'pct', 'shares', 'category', 'photo'];
   const withId = (d) => ({ ...d.data(), id: d.id });
 
   // A brand-new group shows up locally a moment before the server knows about it, and the
@@ -84,28 +90,60 @@ export function createFirebaseStore(config) {
         [`members.${mid}`]: { name, uid: null, at, removed: uid ?? true },
         ...(uid && { memberUids: arrayRemove(uid), removedUids: arrayUnion(uid) }),
       })),
-    restoreMember: (gid, mid, { name, removed, at = null }) =>
-      save(gid, { kind: 'restored', mid, name }, (batch, ref) => batch.update(ref, {
+    // `heir` is who takes over the group, as [their uid, their name], when the person in charge leaves.
+    leaveGroup: (gid, mid, { name, uid, at = null }, heir) =>
+      save(gid, { kind: 'left', mid, name, ...(heir && { names: [heir[1]] }) }, (batch, ref) => batch.update(ref, {
+        [`members.${mid}`]: { name, uid: null, at, removed: uid, left: true },
+        memberUids: arrayRemove(uid),
+        removedUids: arrayUnion(uid),
+        lastLeft: mid,
+        ...(heir && { createdBy: heir[0] }),
+      })),
+    restoreMember: (gid, mid, { name, removed, left, at = null }) =>
+      save(gid, { kind: 'restored', mid, name, ...(left && { was: 'left' }) }, (batch, ref) => batch.update(ref, {
         [`members.${mid}`]: { name, uid: null, at },
         ...(removed !== true && { removedUids: arrayRemove(removed) }),
       })),
-    addEntry: (gid, entry) => {
+    // `photo` is the picture as text; null takes it out and undefined leaves it as it is.
+    addEntry: (gid, entry, photo) => {
       const ref = doc(entriesRef(gid));
-      return save(gid, { kind: 'added', eid: ref.id, entry }, (batch) => batch.set(ref, entry));
+      return save(gid, { kind: 'added', eid: ref.id, entry }, (batch) => {
+        batch.set(ref, entry);
+        if (photo) setPhoto(batch, gid, ref.id, photo);
+      });
     },
     // An update, not a set: that would bring back an entry someone else has just deleted.
-    editEntry: (gid, { id, ...was }, entry) =>
-      save(gid, { kind: 'edited', eid: id, entry, was }, (batch) =>
-        batch.update(doc(entriesRef(gid), id), 
-          { ...Object.fromEntries(extras.map((key) => [key, deleteField()])), ...entry })),
+    editEntry: (gid, { id, ...was }, entry, photo) =>
+      save(gid, { kind: 'edited', eid: id, entry, was }, (batch) => {
+        batch.update(doc(entriesRef(gid), id),
+          { ...Object.fromEntries(extras.map((key) => [key, deleteField()])), ...entry });
+        setPhoto(batch, gid, id, photo);
+      }),
     deleteEntry: (gid, { id, ...was }) =>
-      save(gid, { kind: 'deleted', eid: id, was }, (batch) => batch.delete(doc(entriesRef(gid), id))),
+      save(gid, { kind: 'deleted', eid: id, was }, (batch) => {
+        batch.delete(doc(entriesRef(gid), id));
+        if (was.photo) setPhoto(batch, gid, id, null);
+      }),
+    getPhoto: async (gid, eid) => (await getDoc(photoRef(gid, eid))).data()?.data ?? null,
+    // One save each: an expense that someone has just deleted must not keep the other photos.
+    clearPhotos: async (gid, eids) => {
+      const done = eids.map((eid) => {
+        const batch = writeBatch(db);
+        batch.update(doc(entriesRef(gid), eid), { photo: deleteField() });
+        setPhoto(batch, gid, eid, null);
+        return batch.commit();
+      });
+      const logged = save(gid, { kind: 'photos', name: String(eids.length) }, () => {});
+      const failed = (await Promise.allSettled([...done, logged])).find((r) => r.reason && r.reason.code !== 'not-found');
+      if (failed) throw failed.reason;
+    },
     // Asks the server, so that it stops right away without a connection instead of halfway.
     deleteGroup: async (gid) => {
       const docs = (await Promise.all([getDocsFromServer(entriesRef(gid)), getDocsFromServer(logRef(gid))])).flatMap((s) => s.docs);
-      for (let i = 0; i < docs.length; i += 400) {
+      const refs = docs.flatMap((d) => (d.data().photo ? [d.ref, photoRef(gid, d.id)] : [d.ref]));
+      for (let i = 0; i < refs.length; i += 400) {
         const batch = writeBatch(db);
-        docs.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
+        refs.slice(i, i + 400).forEach((ref) => batch.delete(ref));
         await batch.commit();
       }
       await deleteDoc(groupRef(gid));

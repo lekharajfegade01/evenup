@@ -65,7 +65,7 @@ export default function ContactsDialog({ contacts, onSaved, onClose }) {
                 {added(c.at) && <p className="since">{added(c.at)}</p>}
                 {c.groups.length > 0 ? (
                   <ul aria-label={`Groups with ${c.name}`}>
-                    {c.groups.map((g) => <li key={g.id}>{line(g.name, added(g.at), !isDemo && !g.joined && 'not joined yet')}</li>)}
+                    {c.groups.map((g) => <li key={g.id}>{line(g.name, added(g.at), !isDemo && !g.joined && (g.declined ? 'said no' : 'not joined yet'))}</li>)}
                   </ul>
                 ) : <p>No groups yet</p>}
               </div>

@@ -15,7 +15,9 @@ export function timeline(group, entries, log) {
   const items = [...oldestFirst];
   if (!log.some((l) => l.kind === 'created')) {
     const name = oldestFirst.find((l) => l.kind === 'renamed')?.was ?? group.name;
-    items.push({ id: 'created', kind: 'created', by: group.createdBy, at: group.createdAt, name, names: [] });
+    // `createdBy` changes hands when the person in charge leaves; the first to hand it over made the group.
+    const by = oldestFirst.find((l) => l.kind === 'left' && l.names)?.by ?? group.createdBy;
+    items.push({ id: 'created', kind: 'created', by, at: group.createdAt, name, names: [] });
   }
   const original = new Map(); // each entry as it was first saved
   for (const l of oldestFirst) if (l.eid && !original.has(l.eid)) original.set(l.eid, l.was ?? l.entry);
@@ -24,7 +26,8 @@ export function timeline(group, entries, log) {
   for (const [eid, entry] of original) {
     if (!logged.has(eid)) items.push({ id: `added-${eid}`, kind: 'added', eid, entry, by: entry.createdBy, at: entry.createdAt });
   }
-  return items.sort((a, b) => b.at - a.at);
+  // Photos go in the same moment as the payment that settled everyone up, so that line is listed after it.
+  return items.sort((a, b) => b.at - a.at || (b.kind === 'photos') - (a.kind === 'photos'));
 }
 
 /** Looks up names by account and by member id, including people who are no longer in the group. */
@@ -33,7 +36,7 @@ export function namesFor(group, log, uid) {
   const idOf = {};
   for (const l of log) {
     if (l.mid) byId[l.mid] = l.name;
-    if (l.kind === 'joined') idOf[l.by] = l.mid;
+    if (l.kind === 'joined' || l.kind === 'left') idOf[l.by] = l.mid;
   }
   for (const [id, m] of Object.entries(group.members)) {
     byId[id] = m.name;
@@ -79,7 +82,10 @@ const PAYMENT = [
 ];
 const changed = (was, now) => (now.type === 'payment' ? PAYMENT : EXPENSE).filter(([, key]) => key(was) !== key(now));
 
-export const isSame = (was, now) => changed(was, now).length === 0;
+// A photo is marked by when it was added, so a new one has another number.
+const photoText = (was, now) => (was.photo === now.photo ? null : !now.photo ? 'Bill photo removed' : was.photo ? 'Bill photo changed' : 'Bill photo added');
+
+export const isSame = (was, now) => !changed(was, now).length && !photoText(was, now);
 
 /** One line of the log in words: a title, then what it was about or what changed. */
 export function describe(l, words) {
@@ -89,7 +95,7 @@ export function describe(l, words) {
   const payment = e?.type === 'payment';
   const summary = () => (payment
     ? [`${name(e.paidBy)} paid ${name(receiver(e))} ${cash(e.amount)}`]
-    : [`${cash(e.amount)}, paid by ${payersText(e, words)}`, `Split: ${splitText(e, words)}`]);
+    : [`${cash(e.amount)}, paid by ${payersText(e, words)}`, `Split: ${splitText(e, words)}`, ...(e.photo ? ['With a bill photo'] : [])]);
   switch (l.kind) {
     case 'created': return { title: `${by} made the group "${l.name}"`, details: l.names.length ? [`With ${listNames(l.names)}`] : [] };
     case 'renamed': return { title: `${by} renamed the group`, details: [`${l.was} → ${l.name}`] };
@@ -101,15 +107,18 @@ export function describe(l, words) {
     };
     case 'joined': return { title: `${by} joined the group`, details: [] };
     case 'removed': return { title: `${by} removed ${l.name}`, details: [] };
-    case 'restored': return { title: `${by} undid removing ${l.name}`, details: [] };
+    case 'left': return { title: `${by} left the group`, details: l.names ? [`${l.names[0]} is in charge of the group now`] : [] };
+    case 'restored': return { title: l.was === 'left' ? `${by} let ${l.name} back in` : `${by} undid removing ${l.name}`, details: [] };
     case 'added': return { title: payment ? `${by} recorded a payment` : `${by} added "${e.desc}"`, details: summary() };
     case 'edited': return {
       title: payment ? `${by} edited a payment` : `${by} edited "${l.was.desc}"`,
       details: [
         ...(payment ? summary() : []),
         ...changed(l.was, e).map(([label, , show]) => `${label}: ${show(l.was, words)} → ${show(e, words)}`),
+        ...[photoText(l.was, e)].filter(Boolean),
       ],
     };
+    case 'photos': return { title: l.name === '1' ? 'The bill photo was deleted' : `${l.name} bill photos were deleted`, details: ['Everyone is settled up'] };
     case 'deleted': return { title: payment ? `${by} deleted a payment` : `${by} deleted "${e.desc}"`, details: summary() };
     default: return { title: `${by} changed something`, details: [] };
   }

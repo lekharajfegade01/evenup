@@ -92,11 +92,12 @@ export function Display({ cents, currency }) {
   );
 }
 
-export function Dialog({ title, onClose, children }) {
+export function Dialog({ title, onClose, className = '', children }) {
   const ref = useRef(null);
   useEffect(() => { if (!ref.current.open) ref.current.showModal(); }, []);
   return (
-    <dialog ref={ref} className="machine" aria-label={title} onClose={onClose}
+    <dialog ref={ref} className={`machine ${className}`} aria-label={title}
+      onClose={(e) => e.target === ref.current && onClose()} // not when a dialog opened from this one closes
       onMouseDown={(e) => e.target === ref.current && ref.current.close()}>
       <div className="dialog-body">
         <div className="dialog-head">

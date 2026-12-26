@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { inviteContact } from '../lib/contacts.js';
+import { inviteContact, saidNo } from '../lib/contacts.js';
 import { money } from '../lib/format.js';
 import { payersOf } from '../lib/money.js';
 import { tidy } from '../lib/names.js';
@@ -45,6 +45,13 @@ export default function PeopleDialog({ group, me, name, bal, entries, onClose })
     if (contact) invite(contact, id);
     else if (m.removed !== true) say(`${m.name} is back on the list. Send them the invite link to join again.`);
   };
+  const refused = (id) => saidNo(docs ?? [], user.uid, group.id, id);
+  const askAgain = (id, m) => {
+    const contact = contacts.find((c) => c.places[group.id] === id);
+    if (contact) invite(contact, id);
+    say(`${m.name} has a new invite.`);
+    setEditing(null);
+  };
   const rename = (id, m, to) => {
     if (to !== m.name) {
       store.setMember(group.id, id, { ...m, name: to }, { kind: 'person-renamed', name: to, was: m.name }).catch(fail);
@@ -82,8 +89,10 @@ export default function PeopleDialog({ group, me, name, bal, entries, onClose })
                         onClick={() => setEditing(editing === id ? null : id)}>Edit</Key>
                     )}
                   </div>
+                  {!m.uid && refused(id) && <p className="hint note">Said no to the invite.</p>}
                   {editing === id && (
                     <EditPerson member={m} onSave={(to) => rename(id, m, to)}
+                      onAskAgain={!m.uid && refused(id) ? () => askAgain(id, m) : null}
                       onRemove={id === me ? null : () => remove(id, m)} />
                   )}
                 </li>
@@ -92,16 +101,16 @@ export default function PeopleDialog({ group, me, name, bal, entries, onClose })
           </section>
         ))}
         {removed.length > 0 && (
-          <section aria-label="Removed">
-            <h3 className="list-head">Removed <small>{removed.length}</small></h3>
+          <section aria-label="Left or removed">
+            <h3 className="list-head">Left or removed <small>{removed.length}</small></h3>
             <ul className="shares">
               {removed.map(([id, m]) => (
                 <li key={id}>
                   <div>
                     <span>{m.name}{balance(id)}</span>
                     {(owner || m.removed === true) && (
-                      <Key small aria-label={`Undo removing ${m.name}`}
-                        onClick={() => restore(id, m)}>Undo</Key>
+                      <Key small aria-label={m.left ? `Let ${m.name} back in` : `Undo removing ${m.name}`}
+                        onClick={() => restore(id, m)}>{m.left ? 'Let back in' : 'Undo'}</Key>
                     )}
                   </div>
                 </li>
@@ -133,7 +142,7 @@ export default function PeopleDialog({ group, me, name, bal, entries, onClose })
   );
 }
 
-function EditPerson({ member, onSave, onRemove }) {
+function EditPerson({ member, onSave, onAskAgain, onRemove }) {
   const [text, setText] = useState(member.name);
   return (
     <form className="row-form" onSubmit={(e) => { e.preventDefault(); onSave(text.trim()); }}>
@@ -143,6 +152,7 @@ function EditPerson({ member, onSave, onRemove }) {
         </Field>
         <Key type="submit">Save</Key>
       </div>
+      {onAskAgain && <Key wide onClick={onAskAgain}>Invite {member.name} again</Key>}
       {onRemove && (
         <>
           <DeleteKey label={`Remove ${member.name}`} confirm={`Press again to remove ${member.name}`} onDelete={onRemove} />

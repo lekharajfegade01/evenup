@@ -25,6 +25,10 @@ export function createLocalStore() {
       fn(db);
       ((db.log ??= {})[gid] ??= []).push({ ...log, id: newId(), by: ME.uid, at: Date.now() });
     });
+  const setPhoto = (db, gid, eid, data) => {
+    if (data) ((db.photos ??= {})[gid] ??= {})[eid] = data;
+    else if (data === null) delete db.photos?.[gid]?.[eid];
+  };
   const watch = (select, onData) => {
     const run = () => onData(select(read()));
     watchers.add(run);
@@ -58,21 +62,40 @@ export function createLocalStore() {
       save(gid, { kind: 'scene', name: scene, was }, (db) => (db.groups[gid].scene = scene)),
     removeMember: async (gid, mid, { name, at = null }) =>
       save(gid, { kind: 'removed', mid, name }, (db) => (db.groups[gid].members[mid] = { name, uid: null, at, removed: true })),
+    leaveGroup: async () => {},
     restoreMember: async (gid, mid, { name, at = null }) =>
       save(gid, { kind: 'restored', mid, name }, (db) => (db.groups[gid].members[mid] = { name, uid: null, at })),
-    addEntry: async (gid, entry) => {
+    addEntry: async (gid, entry, photo) => {
       const id = newId();
-      save(gid, { kind: 'added', eid: id, entry }, (db) => ((db.entries[gid] ??= {})[id] = { ...entry, id }));
+      save(gid, { kind: 'added', eid: id, entry }, (db) => {
+        (db.entries[gid] ??= {})[id] = { ...entry, id };
+        setPhoto(db, gid, id, photo);
+      });
     },
-    editEntry: async (gid, { id, ...was }, entry) =>
-      save(gid, { kind: 'edited', eid: id, entry, was }, (db) => (db.entries[gid][id] = { ...entry, id })),
+    editEntry: async (gid, { id, ...was }, entry, photo) =>
+      save(gid, { kind: 'edited', eid: id, entry, was }, (db) => {
+        db.entries[gid][id] = { ...entry, id };
+        setPhoto(db, gid, id, photo);
+      }),
     deleteEntry: async (gid, { id, ...was }) =>
-      save(gid, { kind: 'deleted', eid: id, was }, (db) => delete db.entries[gid][id]),
+      save(gid, { kind: 'deleted', eid: id, was }, (db) => {
+        delete db.entries[gid][id];
+        setPhoto(db, gid, id, null);
+      }),
+    getPhoto: async (gid, eid) => read().photos?.[gid]?.[eid] ?? null,
+    clearPhotos: async (gid, eids) =>
+      save(gid, { kind: 'photos', name: String(eids.length) }, (db) => {
+        for (const eid of eids) {
+          delete db.entries[gid][eid]?.photo;
+          setPhoto(db, gid, eid, null);
+        }
+      }),
     deleteGroup: async (gid) =>
       change((db) => {
         delete db.groups[gid];
         delete db.entries[gid];
         delete db.log?.[gid];
+        delete db.photos?.[gid];
       }),
     watchContacts: (_uid, onData) => watch((db) => Object.values(db.contacts ?? {}), onData),
     watchContact: (cid, onData) => watch((db) => db.contacts?.[cid] ?? null, onData),

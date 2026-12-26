@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
+import { declineInvite } from '../lib/contacts.js';
 import { newId } from '../lib/store.js';
 import { Key, Screws, useApp } from './ui.jsx';
+import { useContacts } from './useContacts.js';
 
 export default function Join({ gid, mid: invited, cid }) {
-  const { store, user, fail } = useApp();
+  const { store, user, say, fail } = useApp();
+  const { docs, invites } = useContacts();
   const [group, setGroup] = useState(undefined);
   const [busy, setBusy] = useState(false);
   const [tried, setTried] = useState(false);
@@ -32,6 +35,12 @@ export default function Join({ gid, mid: invited, cid }) {
   if (group === undefined) return <p className="waiting" role="status">Loading invite…</p>;
   if (!group) return <Missing />;
   const open = Object.entries(group.members).filter(([, m]) => !m.uid && !m.removed);
+  const invite = invites.find((i) => i.gid === gid);
+  const decline = () => {
+    declineInvite(store, docs, user.uid, gid).catch(fail);
+    say(`${invite.from} can see that you said no to ${group.name}.`);
+    location.hash = '#/';
+  };
   const mine = open.find(([mid]) => mid === invited)?.[1];
 
   return (
@@ -58,6 +67,7 @@ export default function Join({ gid, mid: invited, cid }) {
           {open.length ? `None of these, join as ${user.name}` : `Join as ${user.name}`}
         </Key>
       )}
+      {invite && <Key wide disabled={busy} onClick={decline}>No thanks</Key>}
     </section>
   );
 }
@@ -66,7 +76,7 @@ export const Missing = () => (
   <section className="machine narrow">
     <Screws />
     <h1 className="engraved">Group not found</h1>
-    <p className="panel-text">It may have been deleted, you may have been removed from it, or the link is incomplete.</p>
+    <p className="panel-text">It may have been deleted, you may have left it or been removed, or the link is incomplete.</p>
     <Key primary wide onClick={() => { location.hash = '#/'; }}>Go to your groups</Key>
   </section>
 );

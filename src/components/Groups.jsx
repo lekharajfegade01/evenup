@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { balances } from '../lib/money.js';
 import { CURRENCIES, defaultCurrency, money } from '../lib/format.js';
-import { inviteContact } from '../lib/contacts.js';
+import { declineInvite, inviteContact } from '../lib/contacts.js';
 import { isDemo, newId } from '../lib/store.js';
 import { Dialog, Field, Key, Screws, useApp } from './ui.jsx';
 import TabBar from './TabBar.jsx';
@@ -10,10 +10,14 @@ import { GoogleMark } from './GoogleMark.jsx';
 import { useContacts } from './useContacts.js';
 
 export default function Groups() {
-  const { store, fail, soft } = useApp();
-  const { groups, contacts, ready, invites } = useContacts();
+  const { store, user, say, fail, soft } = useApp();
+  const { groups, docs, contacts, ready, invites } = useContacts();
   const [creating, setCreating] = useState(false);
   const [listing, setListing] = useState(false);
+  const decline = (i) => {
+    declineInvite(store, docs, user.uid, i.gid).catch(fail);
+    say(`${i.from} can see that you said no to ${i.group}.`);
+  };
   const sorted = [...(groups ?? [])].sort((a, b) => b.createdAt - a.createdAt);
 
   return (
@@ -35,8 +39,10 @@ export default function Groups() {
               <li key={i.gid}>
                 <div>
                   <span>{i.group}<b>From {i.from}</b></span>
-                  <Key small aria-label={`Dismiss ${i.group}`} onClick={() => store.updateContact(i.cid, { [`groups.${i.gid}`]: null }).catch(fail)}>Dismiss</Key>
-                  <Key small primary aria-label={`Open ${i.group}`} onClick={() => { location.hash = `#/join/${i.gid}/${i.mid}/${i.cid}`; }}>Open</Key>
+                  <div className="row-keys">
+                    <Key small aria-label={`No thanks, ${i.group}`} onClick={() => decline(i)}>No thanks</Key>
+                    <Key small primary aria-label={`Open ${i.group}`} onClick={() => { location.hash = `#/join/${i.gid}/${i.mid}/${i.cid}`; }}>Open</Key>
+                  </div>
                 </div>
               </li>
             ))}

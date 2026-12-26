@@ -67,3 +67,30 @@ it('ignores a save that changed nothing', () => {
   expect(isSame(two, rent)).toBe(false);
   expect(isSame(paid, { ...paid, splits: { c: 15000 } })).toBe(false);
 });
+
+it('tells who left, who took over and who came back', () => {
+  const log = [
+    { id: '1', kind: 'left', mid: 'c', name: 'Cy', by: 'u3', at: 300 },
+    { id: '2', kind: 'left', mid: 'a', name: 'Asha', names: ['Bala'], by: 'u1', at: 400 },
+    { id: '3', kind: 'restored', mid: 'c', name: 'Cy', was: 'left', by: 'u2', at: 500 },
+  ];
+  expect(say(log[0], log, 'u2')).toEqual(['Cy left the group']);
+  expect(say(log[1], log, 'u2')).toEqual(['Asha left the group', 'Bala is in charge of the group now']);
+  expect(say(log[2], log, 'u2')).toEqual(['Bala (you) let Cy back in']);
+  // Handing the group over doesn't change who made it, even where that was never logged.
+  expect(timeline({ ...group, createdBy: 'u2' }, [], log).at(-1)).toMatchObject({ kind: 'created', by: 'u1' });
+  // Someone let back in who hasn't joined again is no longer tied to their account in the group itself.
+  const waiting = { ...group, members: { ...group.members, a: { name: 'Asha', uid: null } } };
+  expect(namesFor(waiting, log, 'u2').who('u1')).toBe('Asha');
+});
+
+it('tells when a bill photo was added, changed, removed or cleared', () => {
+  const edit = (was, entry) => ({ id: '1', kind: 'edited', eid: 'e', was: { ...rent, ...was }, entry: { ...rent, ...entry }, by: 'u1', at: 500 });
+  const last = (l) => say(l, [l], 'u1').at(-1);
+  expect(last(edit({}, { photo: 1 }))).toBe('Bill photo added');
+  expect(last(edit({ photo: 1 }, { photo: 2 }))).toBe('Bill photo changed');
+  expect(last(edit({ photo: 1 }, {}))).toBe('Bill photo removed');
+  expect(isSame({ ...rent, photo: 1 }, { ...rent, photo: 1 })).toBe(true);
+  expect(isSame(rent, { ...rent, photo: 1 })).toBe(false);
+  expect(say({ id: '2', kind: 'photos', name: '3', by: 'u1', at: 600 }, [], 'u1')).toEqual(['3 bill photos were deleted', 'Everyone is settled up']);
+});

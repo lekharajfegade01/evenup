@@ -9,7 +9,8 @@ service cloud.firestore {
         return g.name is string && g.name.size() > 0 && g.name.size() <= 60
           && g.currency is string && g.currency.size() == 3
           && g.members is map && g.members.size() <= 50
-          && g.memberUids is list;
+          && g.memberUids is list
+          && (!('scene' in g) || (g.scene is string && g.scene.size() <= 20));
       }
 
       function isRemoved() { return uid() in resource.data.get('removedUids', []); }
@@ -31,7 +32,7 @@ service cloud.firestore {
 
       function isMemberEdit() {
         return uid() in resource.data.memberUids
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'members']);
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'scene', 'members']);
       }
 
       // Whoever made the group can take people out, or let them back in with the link.
@@ -39,7 +40,7 @@ service cloud.firestore {
       function isOwnerEdit() {
         return uid() == resource.data.createdBy
           && request.resource.data.diff(resource.data).affectedKeys()
-               .hasOnly(['name', 'members', 'memberUids', 'removedUids'])
+               .hasOnly(['name', 'scene', 'members', 'memberUids', 'removedUids'])
           && uid() in request.resource.data.memberUids
           && resource.data.memberUids.hasAll(request.resource.data.memberUids)
           && request.resource.data.get('removedUids', []) is list;
@@ -92,7 +93,7 @@ service cloud.firestore {
         function groupAfter() { return getAfter(/databases/$(database)/documents/groups/$(gid)).data; }
         function validLine(l) {
           return l.keys().hasOnly(['kind', 'by', 'at', 'mid', 'eid', 'name', 'names', 'was', 'entry'])
-            && l.kind in ['created', 'renamed', 'person-added', 'person-renamed', 'joined', 'removed', 'restored',
+            && l.kind in ['created', 'renamed', 'scene', 'person-added', 'person-renamed', 'joined', 'removed', 'restored',
                           'added', 'edited', 'deleted']
             && l.by == uid()
             && l.at is int

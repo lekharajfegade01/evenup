@@ -5,16 +5,18 @@ import { paidOf } from '../lib/money.js';
 import { payerNames } from '../lib/names.js';
 import { Display, Key } from './ui.jsx';
 import Debts from './Debts.jsx';
+import Scene from './Scene.jsx';
 import SplitChart from './SplitChart.jsx';
 import TabBar, { Icon } from './TabBar.jsx';
 
-/** The group screen in the Soft dark theme: a balance card, expense cards and a bottom bar. */
+/** The group screen in the soft themes: a balance card, expense cards and a bottom bar. */
 export default function SoftGroup({ group, view, me, name, cash, alone, setOpen }) {
   const count = Object.values(group.members).filter((m) => !m.removed).length;
   const people = () => setOpen({ kind: 'people' });
   const add = () => setOpen({ kind: 'expense' });
   return (
     <div className="soft-desk">
+      <Scene group={group} />
       <div className="soft-top">
         <header className="soft-head">
           <button type="button" className="badge" aria-label="People" onClick={people}><Icon name="people" /></button>

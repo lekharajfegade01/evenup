@@ -28,6 +28,24 @@ export function KeyBank({ label, name, options, value, onChange }) {
   );
 }
 
+/** Choices shown as small pictures: [id, name, picture]. */
+export function Pictures({ label, name, options, value, onChange }) {
+  return (
+    <fieldset className="pictures">
+      <legend>{label}</legend>
+      <div>
+        {options.map(([id, text, picture]) => (
+          <label key={id}>
+            <input type="radio" className="sr-only" name={name} checked={value === id} onChange={() => onChange(id)} />
+            <span className="picture" aria-hidden="true">{picture}</span>
+            <span>{text}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
 export const Screws = () => <div className="screws" aria-hidden="true"><i /><i /><i /><i /></div>;
 
 export function Field({ label, children }) {
@@ -55,15 +73,15 @@ function useRolling(target) {
 }
 
 export function Display({ cents, currency }) {
-  const { theme } = useApp();
+  const { soft } = useApp();
   const shown = useRolling(cents);
-  const text = (v) => (theme === 'soft' ? money(Math.abs(v), currency) : (Math.abs(v) / 100).toFixed(2));
+  const text = (v) => (soft ? money(Math.abs(v), currency) : (Math.abs(v) / 100).toFixed(2));
   const caption = cents > 0 ? 'You are owed' : cents < 0 ? 'You owe' : 'All settled up';
   return (
     <div className={`display ${cents < 0 ? 'owing' : ''}`}>
       <p>{caption}<span className="sr-only"> {money(Math.abs(cents), currency)}</span></p>
       <div className="digits" aria-hidden="true" style={{ '--length': text(cents).length }}>
-        {theme === 'soft' ? <strong>{text(shown)}</strong> : (
+        {soft ? <strong>{text(shown)}</strong> : (
           <>
             <b>{CURRENCIES[currency] ?? currency}</b>
             <span>{text(shown)}</span>

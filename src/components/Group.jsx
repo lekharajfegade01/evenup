@@ -14,9 +14,10 @@ import Debts from './Debts.jsx';
 import SoftGroup from './SoftGroup.jsx';
 import Report from './Report.jsx';
 import SplitChart from './SplitChart.jsx';
+import Scene from './Scene.jsx';
 
 export default function Group({ gid, report }) {
-  const { store, user, fail, theme } = useApp();
+  const { store, user, fail, soft } = useApp();
   const [group, setGroup] = useState(undefined);
   const [entries, setEntries] = useState(null);
   const [open, setOpen] = useState(null); // { kind: 'expense' | 'payment' | 'people' | 'group' | 'activity' | 'workings', ...props }
@@ -75,7 +76,7 @@ export default function Group({ gid, report }) {
     </>
   );
 
-  if (theme === 'soft') {
+  if (soft) {
     return (
       <>
         <SoftGroup {...{ group, view, me, name, cash, alone, setOpen }} />
@@ -86,6 +87,7 @@ export default function Group({ gid, report }) {
 
   return (
     <div className="desk">
+      <Scene group={group} />
       <section className="machine till">
         <Screws />
         <h1 className="engraved">{group.name}</h1>

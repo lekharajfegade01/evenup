@@ -45,6 +45,7 @@ it('says who changed what', () => {
   expect(say({ kind: 'deleted', by: 'u1', was: both })[1]).toBe('₹300, paid by Asha (you) ₹200, Bala ₹100');
   expect(say({ kind: 'added', by: 'u2', entry: paid })).toEqual(['Bala recorded a payment', 'Bala paid Asha (you) ₹150']);
   expect(say({ kind: 'deleted', by: 'u1', was: rent })).toEqual(['Asha (you) deleted "Rent"', '₹300, paid by Asha (you)', 'Split: equally between Asha (you) and Bala']);
+  expect(say({ kind: 'scene', was: 'auto', name: 'city', by: 'u2' })).toEqual(['Bala changed the scene', 'Match the name → City']);
   expect(say({ kind: 'person-renamed', mid: 'b', was: 'Bal', name: 'Bala', by: 'u2' })).toEqual(['Bala changed their name', 'Bal → Bala']);
   expect(say({ kind: 'created', name: 'Goa', names: ['Bala', 'Cy', 'Dev'], by: 'u1' })).toEqual(['Asha (you) made the group "Goa"', 'With Bala, Cy and Dev']);
 });

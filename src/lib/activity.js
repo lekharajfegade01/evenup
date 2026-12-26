@@ -2,6 +2,7 @@ import { CATEGORIES, categoryOf } from './categories.js';
 import { shortDate } from './format.js';
 import { toInput } from './money.js';
 import { asYou, listNames } from './names.js';
+import { sceneLabel } from './scenes.js';
 
 const receiver = (e) => Object.keys(e.splits)[0];
 
@@ -92,6 +93,7 @@ export function describe(l, words) {
   switch (l.kind) {
     case 'created': return { title: `${by} made the group "${l.name}"`, details: l.names.length ? [`With ${listNames(l.names)}`] : [] };
     case 'renamed': return { title: `${by} renamed the group`, details: [`${l.was} → ${l.name}`] };
+    case 'scene': return { title: `${by} changed the scene`, details: [`${sceneLabel(l.was)} → ${sceneLabel(l.name)}`] };
     case 'person-added': return { title: `${by} added ${l.name}`, details: [] };
     case 'person-renamed': return {
       title: idOf(l.by) === l.mid ? `${by} changed their name` : `${by} renamed a person`,

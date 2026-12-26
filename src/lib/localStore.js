@@ -54,6 +54,8 @@ export function createLocalStore() {
       }),
     renameGroup: async (gid, name, was) =>
       save(gid, { kind: 'renamed', name, was }, (db) => (db.groups[gid].name = name)),
+    setScene: async (gid, scene, was) =>
+      save(gid, { kind: 'scene', name: scene, was }, (db) => (db.groups[gid].scene = scene)),
     removeMember: async (gid, mid, { name, at = null }) =>
       save(gid, { kind: 'removed', mid, name }, (db) => (db.groups[gid].members[mid] = { name, uid: null, at, removed: true })),
     restoreMember: async (gid, mid, { name, at = null }) =>

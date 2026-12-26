@@ -10,7 +10,7 @@ import { GoogleMark } from './GoogleMark.jsx';
 import { useContacts } from './useContacts.js';
 
 export default function Groups() {
-  const { store, fail, theme } = useApp();
+  const { store, fail, soft } = useApp();
   const { groups, contacts, ready, invites } = useContacts();
   const [creating, setCreating] = useState(false);
   const [listing, setListing] = useState(false);
@@ -22,8 +22,8 @@ export default function Groups() {
       <div className="cabinet-head">
         <h1 className="engraved">Your groups</h1>
         <div className="head-keys">
-          {theme !== 'soft' && groups?.length > 0 && <Key onClick={() => { location.hash = '#/analysis'; }}>Analysis</Key>}
-          {theme !== 'soft' && <Key onClick={() => setListing(true)}>Contacts</Key>}
+          {!soft && groups?.length > 0 && <Key onClick={() => { location.hash = '#/analysis'; }}>Analysis</Key>}
+          {!soft && <Key onClick={() => setListing(true)}>Contacts</Key>}
           <Key primary onClick={() => setCreating(true)}>New group</Key>
         </div>
       </div>
@@ -50,7 +50,7 @@ export default function Groups() {
       <ul className="drawers">
         {sorted.map((g) => <Drawer key={g.id} group={g} />)}
       </ul>
-      {theme === 'soft' && <TabBar addLabel="New group" onAdd={() => setCreating(true)} onContacts={() => setListing(true)} />}
+      {soft && <TabBar addLabel="New group" onAdd={() => setCreating(true)} onContacts={() => setListing(true)} />}
       {listing && <ContactsDialog contacts={contacts} onClose={() => setListing(false)} />}
       {creating && <NewGroup contacts={contacts} ready={ready} onClose={() => setCreating(false)} />}
     </section>

@@ -76,6 +76,8 @@ export function createFirebaseStore(config) {
       save(gid, { mid, ...log }, (batch, ref) => batch.update(ref, { [`members.${mid}`]: member ?? deleteField() })),
     renameGroup: (gid, name, was) =>
       save(gid, { kind: 'renamed', name, was }, (batch, ref) => batch.update(ref, { name })),
+    setScene: (gid, scene, was) =>
+      save(gid, { kind: 'scene', name: scene, was }, (batch, ref) => batch.update(ref, { scene })),
     // `removed` holds the person's uid if they had joined, so that it can be undone.
     removeMember: (gid, mid, { name, uid, at = null }) =>
       save(gid, { kind: 'removed', mid, name }, (batch, ref) => batch.update(ref, {

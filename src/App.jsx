@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { isDemo, loadStore } from './lib/store.js';
 import { applyTheme, savedTheme, THEMES } from './lib/theme.js';
-import { AppContext, Dialog, Key, KeyBank, Screws } from './components/ui.jsx';
+import { AppContext, Dialog, Key, Pictures, Screws } from './components/ui.jsx';
 import Groups from './components/Groups.jsx';
 import Group from './components/Group.jsx';
 import Analysis from './components/Analysis.jsx';
@@ -22,6 +22,7 @@ export default function App() {
   const [profile, setProfile] = useState(false);
   const [theme, setTheme] = useState(savedTheme);
   const [themes, setThemes] = useState(false);
+  const { soft = false, dark = false } = THEMES[theme];
   useLayoutEffect(() => applyTheme(theme), [theme]);
   const pickTheme = (id) => { localStorage.setItem('theme', id); setTheme(id); };
 
@@ -74,7 +75,7 @@ export default function App() {
   else screen = <Groups />;
 
   return (
-    <AppContext.Provider value={{ store, user, say, fail, theme, openProfile: isDemo ? null : () => setProfile(true) }}>
+    <AppContext.Provider value={{ store, user, say, fail, soft, dark, openProfile: isDemo ? null : () => setProfile(true) }}>
       <header className="topbar">
         <a href="#/" className="nameplate">EvenUp</a>
         <Key small onClick={() => setThemes(true)}>Theme</Key>
@@ -83,8 +84,11 @@ export default function App() {
       <main>{screen}</main>
       {themes && (
         <Dialog title="Theme" onClose={() => setThemes(false)}>
-          <KeyBank label="Look" name="theme" options={THEMES} value={theme} onChange={pickTheme} />
-          <p className="hint note">Saved on this device only. Your friends keep their own.</p>
+          <Pictures label="Look of the whole app" name="theme" value={theme} onChange={pickTheme}
+            options={Object.entries(THEMES).map(([id, { name, colors: [desk, panel, key] }]) => [id, name, (
+              <span className="look" style={{ background: desk }}><i style={{ background: panel }}><i style={{ background: key }} /></i></span>
+            )])} />
+          <p className="hint note">Saved on this device only. Your friends keep their own. The picture inside a group is separate: change it with Edit group.</p>
         </Dialog>
       )}
       {profile && user && (

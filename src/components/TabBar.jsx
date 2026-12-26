@@ -11,7 +11,7 @@ const ICONS = {
 };
 export const Icon = ({ name }) => <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">{ICONS[name]}</svg>;
 
-/** Bottom bar of the Soft dark theme. Inside a group it shows that group's people, activity and report. */
+/** Bottom bar of the soft themes. Inside a group it shows that group's people, activity and report. */
 export default function TabBar({ group, addLabel, onAdd, onPeople, onContacts, onActivity, hasReport }) {
   const { openProfile } = useApp();
   const tab = (icon, text) => <><Icon name={icon} />{text}</>;

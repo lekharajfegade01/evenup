@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { balances, parseAmount, personTotals, settlePlan, splitEqual, splitPercent, sum, toInput } from './money.js';
+import { balances, parseAmount, personTotals, settlePlan, splitEqual, splitParts, sum, toInput } from './money.js';
 
 const apply = (bal, plan) => {
   const out = { ...bal };
@@ -26,8 +26,13 @@ describe('splits always add up to the total', () => {
       expect(sum(splitEqual(t, [...'abcdefgh'].slice(0, n)))).toBe(t);
   });
   it('percent', () => {
-    expect(splitPercent(10000, { a: 5000, b: 3000, c: 2000 })).toEqual({ a: 5000, b: 3000, c: 2000 });
-    for (let t = 1; t < 500; t++) expect(sum(splitPercent(t, { a: 3333, b: 3333, c: 3334 }))).toBe(t);
+    expect(splitParts(10000, { a: 5000, b: 3000, c: 2000 })).toEqual({ a: 5000, b: 3000, c: 2000 });
+    for (let t = 1; t < 500; t++) expect(sum(splitParts(t, { a: 3333, b: 3333, c: 3334 }))).toBe(t);
+  });
+  it('shares: a couple counts as 2', () => {
+    expect(splitParts(90000, { couple: 200, single: 100 })).toEqual({ couple: 60000, single: 30000 });
+    for (let t = 1; t < 500; t++) expect(sum(splitParts(t, { a: 200, b: 100, c: 150, d: 50 }))).toBe(t);
+    expect(sum(splitParts(99999999999, { a: 10000, b: 9999, c: 1 }))).toBe(99999999999); // the largest sums allowed
   });
 });
 
@@ -38,6 +43,12 @@ describe('balances', () => {
       { paidBy: 'b', amount: 1000, splits: { a: 1000 } }, // b pays a back
     ];
     expect(balances(['a', 'b', 'c'], entries)).toEqual({ a: 1000, b: 0, c: -1000 });
+  });
+  it('credits everyone who paid part of a bill', () => {
+    const bill = { type: 'expense', amount: 90000, paidBy: 'a', payers: { a: 60000, b: 30000 }, splits: { a: 30000, b: 30000, c: 30000 } };
+    expect(balances(['a', 'b', 'c'], [bill])).toEqual({ a: 30000, b: 0, c: -30000 });
+    const people = personTotals(['a', 'b', 'c'], [bill]);
+    expect([people.a.paid, people.b.paid, people.c.paid]).toEqual([60000, 30000, 0]);
   });
 });
 

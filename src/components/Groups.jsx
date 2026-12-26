@@ -11,7 +11,7 @@ import { useContacts } from './useContacts.js';
 
 export default function Groups() {
   const { store, fail, theme } = useApp();
-  const { groups, contacts, invites } = useContacts();
+  const { groups, contacts, ready, invites } = useContacts();
   const [creating, setCreating] = useState(false);
   const [listing, setListing] = useState(false);
   const sorted = [...(groups ?? [])].sort((a, b) => b.createdAt - a.createdAt);
@@ -22,6 +22,7 @@ export default function Groups() {
       <div className="cabinet-head">
         <h1 className="engraved">Your groups</h1>
         <div className="head-keys">
+          {theme !== 'soft' && groups?.length > 0 && <Key onClick={() => { location.hash = '#/analysis'; }}>Analysis</Key>}
           {theme !== 'soft' && <Key onClick={() => setListing(true)}>Contacts</Key>}
           <Key primary onClick={() => setCreating(true)}>New group</Key>
         </div>
@@ -51,7 +52,7 @@ export default function Groups() {
       </ul>
       {theme === 'soft' && <TabBar addLabel="New group" onAdd={() => setCreating(true)} onContacts={() => setListing(true)} />}
       {listing && <ContactsDialog contacts={contacts} onClose={() => setListing(false)} />}
-      {creating && <NewGroup contacts={contacts} onClose={() => setCreating(false)} />}
+      {creating && <NewGroup contacts={contacts} ready={ready} onClose={() => setCreating(false)} />}
     </section>
   );
 }
@@ -83,36 +84,32 @@ function Drawer({ group }) {
   );
 }
 
-function NewGroup({ contacts, onClose }) {
+/** Waits for the contacts to load, or people added here a moment ago would be left out of the group. */
+function NewGroup({ contacts, ready, onClose }) {
   const { store, user, fail } = useApp();
   const [name, setName] = useState('');
   const [currency, setCurrency] = useState(defaultCurrency);
   const [picked, setPicked] = useState([]);
-  const [busy, setBusy] = useState(false);
   const [listing, setListing] = useState(false);
 
-  const create = async (e) => {
+  const create = (e) => {
     e.preventDefault();
-    setBusy(true);
     const people = contacts.filter((c) => picked.includes(c.key)).map((contact) => ({ contact, mid: newId() }));
     const at = Date.now();
     const members = Object.fromEntries([
       [newId(), { name: user.name, uid: user.uid, at }],
       ...people.map(({ contact, mid }) => [mid, { name: contact.name, uid: null, at }]),
     ]);
-    try {
-      const id = await store.createGroup({
-        name: name.trim(), currency, members, memberUids: [user.uid], createdBy: user.uid, createdAt: at,
-      }, { kind: 'created', name: name.trim(), names: people.map((p) => p.contact.name) });
-      for (const { contact, mid } of people) {
-        // People with neither an account nor a saved contact have nowhere to see an invite.
-        if (contact.uid || contact.id) inviteContact(store, user, contact, [{ id, name: name.trim(), mid }]).saved.catch(fail);
-      }
-      location.hash = `#/g/${id}`;
-    } catch (err) {
-      fail(err);
-      setBusy(false);
+    // Not awaited: it works at once on this device and syncs in the background.
+    const { id, saved } = store.createGroup({
+      name: name.trim(), currency, members, memberUids: [user.uid], createdBy: user.uid, createdAt: at,
+    }, { kind: 'created', name: name.trim(), names: people.map((p) => p.contact.name) });
+    saved.catch(fail);
+    for (const { contact, mid } of people) {
+      // People with neither an account nor a saved contact have nowhere to see an invite.
+      if (contact.uid || contact.id) inviteContact(store, user, contact, [{ id, name: name.trim(), mid }]).saved.catch(fail);
     }
+    location.hash = `#/g/${id}`;
   };
 
   return (
@@ -138,7 +135,7 @@ function NewGroup({ contacts, onClose }) {
               </div>
             )}
             <p className="hint note">
-              {contacts.length === 0 ? "You're added automatically. Add your friends to your contacts first, then pick them here."
+              {!ready ? 'Loading your contacts…' : contacts.length === 0 ? "You're added automatically. Add your friends to your contacts first, then pick them here."
                 : `You're added automatically.${isDemo ? '' : " Friends who are signed in get an invite in the app. Send the others the group's link."}`}
             </p>
             <Key wide onClick={() => setListing(true)}>Add a new contact</Key>
@@ -150,7 +147,7 @@ function NewGroup({ contacts, onClose }) {
               ))}
             </select>
           </Field>
-          <Key type="submit" primary wide disabled={busy}>{busy ? 'Creating…' : 'Create group'}</Key>
+          <Key type="submit" primary wide disabled={!ready}>Create group</Key>
         </form>
       </Dialog>
       {listing && (

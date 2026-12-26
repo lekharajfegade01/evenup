@@ -127,7 +127,7 @@
     & .display::after { display: none; }
     & .display p { color: var(--dim); font-weight: 400; }
     & .digits { justify-content: center; margin-top: 2px; }
-    & .digits strong { font-size: clamp(2.1rem, 11vw, 2.9rem); font-weight: 650; line-height: 1.2; font-variant-numeric: tabular-nums; text-shadow: 0 0 22px color-mix(in srgb, var(--glow) 45%, transparent); }
+    & .digits strong { font-size: min(clamp(2.1rem, 11vw, 2.9rem), 100cqw / (var(--length) * 0.6)); font-weight: 650; line-height: 1.2; font-variant-numeric: tabular-nums; text-shadow: 0 0 22px color-mix(in srgb, var(--glow) 45%, transparent); }
     & .soft-keys { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 12px; }
 
     & .soft-keys .key > span { padding-inline: 8px; }

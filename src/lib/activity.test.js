@@ -39,6 +39,10 @@ it('says who changed what', () => {
     .toEqual(['Bala edited "Rent"', 'Amount: ₹300 → ₹400', 'Paid by: Asha (you) → Bala']);
   expect(say({ kind: 'edited', by: 'u1', was: rent, entry: { ...rent, mode: 'percent', pct: { a: 2500, b: 7500 } } }))
     .toEqual(['Asha (you) edited "Rent"', 'Split: equally between Asha (you) and Bala → Asha (you) 25%, Bala 75%']);
+  const both = { ...rent, payers: { a: 20000, b: 10000 }, mode: 'shares', shares: { a: 200, b: 100 }, category: 'bills' };
+  expect(say({ kind: 'edited', by: 'u1', was: rent, entry: both })).toEqual(['Asha (you) edited "Rent"', 'Category: Rent and stay → Bills',
+    'Paid by: Asha (you) → Asha (you) ₹200, Bala ₹100', 'Split: equally between Asha (you) and Bala → Asha (you) 2 shares, Bala 1 share']);
+  expect(say({ kind: 'deleted', by: 'u1', was: both })[1]).toBe('₹300, paid by Asha (you) ₹200, Bala ₹100');
   expect(say({ kind: 'added', by: 'u2', entry: paid })).toEqual(['Bala recorded a payment', 'Bala paid Asha (you) ₹150']);
   expect(say({ kind: 'deleted', by: 'u1', was: rent })).toEqual(['Asha (you) deleted "Rent"', '₹300, paid by Asha (you)', 'Split: equally between Asha (you) and Bala']);
   expect(say({ kind: 'person-renamed', mid: 'b', was: 'Bal', name: 'Bala', by: 'u2' })).toEqual(['Bala changed their name', 'Bal → Bala']);
@@ -55,5 +59,10 @@ it('still names people who are no longer in the group', () => {
 it('ignores a save that changed nothing', () => {
   expect(isSame(rent, { ...rent, splits: { b: 15000, a: 15000 } })).toBe(true);
   expect(isSame(rent, { ...rent, splits: { a: 30000 } })).toBe(false);
+  expect(isSame(rent, { ...rent, category: 'stay' })).toBe(true); // what it was already taken for
+  const two = { ...rent, payers: { a: 10000, b: 20000 } };
+  expect(isSame(two, { ...two, payers: { b: 20000, a: 10000 } })).toBe(true);
+  expect(isSame(two, { ...two, payers: { a: 20000, b: 10000 } })).toBe(false);
+  expect(isSame(two, rent)).toBe(false);
   expect(isSame(paid, { ...paid, splits: { c: 15000 } })).toBe(false);
 });

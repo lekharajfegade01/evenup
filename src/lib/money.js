@@ -19,11 +19,15 @@ export function splitEqual(total, ids) {
   return Object.fromEntries(ids.map((id, i) => [id, base + (i < extra ? 1 : 0)]));
 }
 
-/** Percentages in hundredths (33.33% = 3333) that total 10000. */
-export function splitPercent(total, pct) {
-  const rows = Object.entries(pct).map(([id, p]) => {
+/**
+ * Divides an amount in proportion: percentages, or shares such as 2 for a couple and 1 for a single.
+ * Leftover units go to those who lost most to rounding down.
+ */
+export function splitParts(total, parts) {
+  const whole = sum(parts);
+  const rows = Object.entries(parts).map(([id, p]) => {
     const raw = total * p;
-    return { id, share: Math.floor(raw / 10000), rest: raw % 10000 };
+    return { id, share: Math.floor(raw / whole), rest: raw % whole };
   });
   let left = total - rows.reduce((a, r) => a + r.share, 0);
   for (const r of [...rows].sort((a, b) => b.rest - a.rest)) {
@@ -34,12 +38,16 @@ export function splitPercent(total, pct) {
   return Object.fromEntries(rows.map((r) => [r.id, r.share]));
 }
 
+/** Who put in how much. Only a bill paid by several people lists them; `paidBy` is then the biggest payer. */
+export const payersOf = (e) => e.payers ?? { [e.paidBy]: e.amount };
+export const paidOf = (e, id) => payersOf(e)[id] ?? 0;
+
 /** What each person paid, their share of the expenses, and the payments they sent and received. */
 export function personTotals(ids, entries) {
   const people = Object.fromEntries(ids.map((id) => [id, { paid: 0, share: 0, sent: 0, received: 0 }]));
   for (const e of entries) {
     const expense = e.type === 'expense';
-    people[e.paidBy][expense ? 'paid' : 'sent'] += e.amount;
+    for (const [id, v] of Object.entries(payersOf(e))) people[id][expense ? 'paid' : 'sent'] += v;
     for (const [id, v] of Object.entries(e.splits)) people[id][expense ? 'share' : 'received'] += v;
   }
   return people;
@@ -49,7 +57,7 @@ export function personTotals(ids, entries) {
 export function balances(memberIds, entries) {
   const bal = Object.fromEntries(memberIds.map((id) => [id, 0]));
   for (const e of entries) {
-    bal[e.paidBy] = (bal[e.paidBy] ?? 0) + e.amount;
+    for (const [id, paid] of Object.entries(payersOf(e))) bal[id] = (bal[id] ?? 0) + paid;
     for (const [id, share] of Object.entries(e.splits)) bal[id] = (bal[id] ?? 0) - share;
   }
   return bal;

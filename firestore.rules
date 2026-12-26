@@ -60,9 +60,10 @@ service cloud.firestore {
       function isMember() { return request.auth != null && uid() in group().memberUids; }
 
       match /entries/{eid} {
+        // `payers` is there only when several people paid one bill.
         function validEntry(e) {
-          return e.keys().hasOnly(['type', 'desc', 'amount', 'paidBy', 'mode', 'splits', 'pct',
-                                   'date', 'createdAt', 'createdBy'])
+          return e.keys().hasOnly(['type', 'desc', 'amount', 'paidBy', 'payers', 'payersPct', 'mode', 'splits', 'pct',
+                                   'shares', 'category', 'date', 'createdAt', 'createdBy'])
             && e.type in ['expense', 'payment']
             && e.desc is string && e.desc.size() <= 80
             && e.amount is int && e.amount > 0
@@ -70,6 +71,9 @@ service cloud.firestore {
             && e.date is string && e.date.size() == 10
             && e.createdAt is int
             && e.paidBy in group().members
+            && (!('category' in e) || (e.category is string && e.category.size() <= 20))
+            && (!('payers' in e) || (e.payers is map && e.payers.size() > 1 && e.paidBy in e.payers
+                                     && group().members.keys().hasAll(e.payers.keys())))
             && group().members.keys().hasAll(e.splits.keys());
         }
 
@@ -94,8 +98,8 @@ service cloud.firestore {
             && l.at is int
             && (!('name' in l) || (l.name is string && l.name.size() <= 60))
             && (!('names' in l) || (l.names is list && l.names.size() <= 50))
-            && (!('was' in l) || (l.was is string && l.was.size() <= 60) || (l.was is map && l.was.size() <= 10))
-            && (!('entry' in l) || (l.entry is map && l.entry.size() <= 10));
+            && (!('was' in l) || (l.was is string && l.was.size() <= 60) || (l.was is map && l.was.size() <= 14))
+            && (!('entry' in l) || (l.entry is map && l.entry.size() <= 14));
         }
 
         allow read: if isMember();

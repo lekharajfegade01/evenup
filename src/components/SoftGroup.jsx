@@ -1,6 +1,8 @@
 import { useState } from 'react';
-import { emojiFor } from '../lib/emoji.js';
+import { emojiFor } from '../lib/categories.js';
 import { shortDate } from '../lib/format.js';
+import { paidOf } from '../lib/money.js';
+import { payerNames } from '../lib/names.js';
 import { Display, Key } from './ui.jsx';
 import Debts from './Debts.jsx';
 import SplitChart from './SplitChart.jsx';
@@ -53,6 +55,7 @@ export default function SoftGroup({ group, view, me, name, cash, alone, setOpen 
         <section className="soft-chart">
           <h2>Split chart</h2>
           <SplitChart people={view.people} name={name} cash={cash} />
+          <Key small className="explain" onClick={() => { location.hash = `#/analysis/${group.id}`; }}>See the analysis</Key>
         </section>
       )}
 
@@ -62,25 +65,26 @@ export default function SoftGroup({ group, view, me, name, cash, alone, setOpen 
   );
 }
 
-const SPLIT = { equal: 'Split equally', exact: 'Split by amount', percent: 'Split by percent' };
+const SPLIT = { equal: 'Split equally', exact: 'Split by amount', percent: 'Split by percent', shares: 'Split by shares' };
 
 function EntryCard({ entry: e, me, name, cash, onEdit }) {
   const [split, setSplit] = useState(false);
-  const mine = e.paidBy === me;
+  const paid = paidOf(e, me);
+  const mine = paid > 0;
   const payment = e.type === 'payment';
   const share = e.splits[me] ?? 0;
-  const net = (mine ? e.amount : 0) - share;
+  const net = paid - share;
   const title = payment ? `${name(e.paidBy)} paid ${name(Object.keys(e.splits)[0])}` : e.desc;
   return (
     <li className={`soft-card entry ${mine && !payment ? 'mine' : ''}`}>
-      <span className="emoji" aria-hidden="true">{payment ? '🤝' : emojiFor(e.desc)}</span>
+      <span className="emoji" aria-hidden="true">{payment ? '🤝' : emojiFor(e)}</span>
       <h3>{title}</h3>
       <b>{cash(e.amount)}</b>
-      <p>{payment ? 'Payment' : `Paid by ${name(e.paidBy)} • ${SPLIT[e.mode]}`}</p>
+      <p>{payment ? 'Payment' : `Paid by ${payerNames(e, name)} • ${SPLIT[e.mode]}`}</p>
       <time dateTime={e.date}>{shortDate(e.date)}</time>
       {!payment && (
         <p className={`pill ${net > 0 ? 'plus' : net < 0 ? 'minus' : ''}`}>
-          {net > 0 ? `You are owed ${cash(net)}` : net < 0 ? `You owe ${cash(-net)}` : share ? 'Just you' : 'Not involved'}
+          {net > 0 ? `You are owed ${cash(net)}` : net < 0 ? `You owe ${cash(-net)}` : !share ? 'Not involved' : share === e.amount ? 'Just you' : 'You paid your share'}
         </p>
       )}
       <div className="soft-keys">

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { balances, personTotals, settlePlan } from '../lib/money.js';
+import { balances, paidOf, personTotals, settlePlan } from '../lib/money.js';
 import { money, shortDate } from '../lib/format.js';
-import { asYou } from '../lib/names.js';
+import { asYou, payerNames } from '../lib/names.js';
 import { Display, Key, Screws, useApp } from './ui.jsx';
 import { Missing } from './Join.jsx';
 import ExpenseDialog from './ExpenseDialog.jsx';
@@ -96,7 +96,8 @@ export default function Group({ gid, report }) {
           <Key onClick={() => setOpen({ kind: 'people' })}>People</Key>
           <Key onClick={() => setOpen({ kind: 'activity' })}>Activity</Key>
           <Key onClick={() => { location.hash = `#/report/${gid}`; }} disabled={!view.rows.length}>Full report</Key>
-          <Key className="across" onClick={() => setOpen({ kind: 'group' })}>Edit group</Key>
+          <Key onClick={() => { location.hash = `#/analysis/${gid}`; }} disabled={!view.rows.some((e) => e.type === 'expense')}>Analysis</Key>
+          <Key onClick={() => setOpen({ kind: 'group' })}>Edit group</Key>
         </div>
 
         <h2 className="engraved small">Who pays whom</h2>
@@ -139,7 +140,7 @@ export default function Group({ gid, report }) {
 
 function Row({ entry: e, me, name, cash, onOpen }) {
   const share = e.splits[me] ?? 0;
-  const net = (e.paidBy === me ? e.amount : 0) - share;
+  const net = paidOf(e, me) - share;
   const payment = e.type === 'payment';
   return (
     <li>
@@ -149,10 +150,10 @@ function Row({ entry: e, me, name, cash, onOpen }) {
           <span>{cash(e.amount)}</span>
         </span>
         <span className="line-sub">
-          <span>{shortDate(e.date)}{payment ? ', payment' : `, ${name(e.paidBy)} paid`}</span>
+          <span>{shortDate(e.date)}{payment ? ', payment' : `, ${payerNames(e, name)} paid`}</span>
           {!payment && (net > 0 ? <span className="plus">you lent {cash(net)}</span>
             : net < 0 ? <span className="minus">you owe {cash(-net)}</span>
-            : <span>{share ? 'just you' : 'not involved'}</span>)}
+            : <span>{!share ? 'not involved' : share === e.amount ? 'just you' : 'you paid your share'}</span>)}
         </span>
       </button>
     </li>

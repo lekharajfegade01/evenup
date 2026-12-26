@@ -1,3 +1,5 @@
+import { payersOf } from './money.js';
+
 /** How the signed-in person's own name is shown to them, wherever people are listed. */
 export const asYou = (name) => `${name} (you)`;
 
@@ -9,3 +11,9 @@ export function isSelf(typed, ...own) {
   const mine = own.filter(Boolean).map(tidy);
   return ['me', 'you', 'myself', ...mine, ...mine.map((n) => n.split(' ')[0])].includes(tidy(typed));
 }
+
+/** "Ravi, Asha and Sam" */
+export const listNames = (names) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]);
+
+/** Everyone who paid towards an entry, for "Ravi and Asha paid". */
+export const payerNames = (e, name) => listNames(Object.keys(payersOf(e)).map((id) => name(id)));

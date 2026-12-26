@@ -6,23 +6,27 @@ export default function Join({ gid, mid: invited, cid }) {
   const { store, user, fail } = useApp();
   const [group, setGroup] = useState(undefined);
   const [busy, setBusy] = useState(false);
+  const [tried, setTried] = useState(false);
 
   useEffect(() => store.watchGroup(gid, setGroup, (err) => {
     if (err.code === 'permission-denied') setGroup(null); // removed from the group
     fail(err);
   }), [store, gid, fail]);
   const already = group?.memberUids.includes(user.uid);
-  useEffect(() => { if (already && !busy) location.replace(`#/g/${gid}`); }, [already, busy, gid]);
+  // Once they press join, this device shows them as in before the server agrees, so that doesn't count.
+  useEffect(() => { if (already && !tried) location.replace(`#/g/${gid}`); }, [already, tried, gid]);
 
   const join = async (mid, name) => {
     setBusy(true);
+    setTried(true);
     try {
       await store.joinGroup(gid, mid, { name, uid: user.uid, at: group.members[mid]?.at ?? (mid in group.members ? null : Date.now()) });
       if (cid) store.updateContact(cid, { [`groups.${gid}`]: null }).catch(fail);
+      location.replace(`#/g/${gid}`);
     } catch (err) {
-      fail(err);
+      fail(err, 'Someone else has just taken that name. Pick another, or ask who has it.');
+      setBusy(false);
     }
-    setBusy(false);
   };
 
   if (group === undefined) return <p className="waiting" role="status">Loading invite…</p>;

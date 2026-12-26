@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { Dialog, Field, Key, useApp } from './ui.jsx';
 import DeleteKey from './DeleteKey.jsx';
+import { useContacts } from './useContacts.js';
 
 export default function GroupDialog({ group, onClose }) {
   const { store, user, fail } = useApp();
+  const { docs } = useContacts();
   const [newName, setNewName] = useState(group.name);
 
   const save = (e) => {
@@ -15,6 +17,10 @@ export default function GroupDialog({ group, onClose }) {
   const remove = async () => {
     try {
       await store.deleteGroup(group.id);
+      // Takes back the invites that friends haven't answered yet.
+      for (const d of docs ?? []) {
+        if (d.groups[group.id]) store.updateContact(d.id, { [`groups.${group.id}`]: null }).catch(fail);
+      }
       location.hash = '#/';
     } catch (err) {
       fail(err);

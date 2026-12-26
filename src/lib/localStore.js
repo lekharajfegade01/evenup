@@ -41,10 +41,10 @@ export function createLocalStore() {
     watchGroup: (gid, onData) => watch((db) => db.groups[gid] ?? null, onData),
     watchEntries: (gid, onData) => watch((db) => Object.values(db.entries[gid] ?? {}), onData),
     watchLog: (gid, onData) => watch((db) => db.log?.[gid] ?? [], onData),
-    createGroup: async (group, log) => {
+    createGroup: (group, log) => {
       const id = newId();
       save(id, log, (db) => (db.groups[id] = { ...group, id }));
-      return id;
+      return { id, saved: Promise.resolve() };
     },
     joinGroup: async () => {},
     setMember: async (gid, mid, member, log) =>

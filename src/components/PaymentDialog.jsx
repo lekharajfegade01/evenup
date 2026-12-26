@@ -33,7 +33,7 @@ export default function PaymentDialog({ group, me, name, bal, entry, preset, onC
       createdBy: entry?.createdBy ?? user.uid,
     };
     if (!entry) store.addEntry(group.id, next).catch(fail);
-    else if (!isSame(entry, next)) store.editEntry(group.id, entry, next).catch(fail);
+    else if (!isSame(entry, next)) store.editEntry(group.id, entry, next).catch((err) => fail(err, "Your change wasn't saved. Someone has deleted this payment."));
     onClose();
   };
 

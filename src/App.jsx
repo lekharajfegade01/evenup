@@ -4,8 +4,10 @@ import { applyTheme, savedTheme, THEMES } from './lib/theme.js';
 import { AppContext, Dialog, Key, KeyBank, Screws } from './components/ui.jsx';
 import Groups from './components/Groups.jsx';
 import Group from './components/Group.jsx';
+import Analysis from './components/Analysis.jsx';
 import Join from './components/Join.jsx';
 import Friend from './components/Friend.jsx';
+import SignIn from './components/SignIn.jsx';
 
 const parseHash = () => {
   const [, page, id, mid, cid] = location.hash.split('/');
@@ -24,10 +26,11 @@ export default function App() {
   const pickTheme = (id) => { localStorage.setItem('theme', id); setTheme(id); };
 
   const say = useCallback((text) => setNotice({ text, at: Date.now() }), []);
-  const fail = useCallback((err) => {
+  // `denied` replaces the usual explanation where a refusal has a likelier cause.
+  const fail = useCallback((err, denied = "You don't have access to that. Ask a group member for the invite link.") => {
     console.error(err);
     say(
-      err?.code === 'permission-denied' ? "You don't have access to that. Ask a group member for the invite link."
+      ['permission-denied', 'not-found'].includes(err?.code) ? denied
       : err?.code === 'unavailable' ? "You're offline. Try again when you're connected."
       : `That didn't work: ${err?.message ?? err}`);
   }, [say]);
@@ -55,8 +58,9 @@ export default function App() {
     return () => clearTimeout(t);
   }, [notice]);
 
-  const signIn = () => store.signIn().catch((err) => {
+  const signIn = () => store.signIn().then(() => true, (err) => {
     if (!/popup-closed|cancelled-popup/.test(err.code)) fail(err);
+    return false;
   });
 
   let screen;
@@ -64,6 +68,7 @@ export default function App() {
   else if (!user) screen = <SignIn onSignIn={signIn} invite={route.page} />;
   else if (route.page === 'g' && route.id) screen = <Group key={route.id} gid={route.id} />;
   else if (route.page === 'report' && route.id) screen = <Group key={route.id} gid={route.id} report />;
+  else if (route.page === 'analysis') screen = <Analysis gid={route.id} />;
   else if (route.page === 'join' && route.id) screen = <Join key={route.id} gid={route.id} mid={route.mid} cid={route.cid} />;
   else if (route.page === 'friend' && route.id) screen = <Friend key={route.id} cid={route.id} />;
   else screen = <Groups />;
@@ -97,22 +102,5 @@ export default function App() {
         {notice && <div key={notice.at} className="notice">{notice.text}</div>}
       </div>
     </AppContext.Provider>
-  );
-}
-
-const WELCOME = {
-  join: ["You're invited to a group", 'Sign in to join it and see the shared expenses.'],
-  friend: ['A friend invited you', 'Sign in to connect with them and split costs together.'],
-};
-
-function SignIn({ onSignIn, invite }) {
-  const [title, text] = WELCOME[invite] ?? ['Split costs with friends', 'Add what everyone paid, and see who owes whom.'];
-  return (
-    <section className="machine narrow">
-      <Screws />
-      <h1 className="engraved">{title}</h1>
-      <p className="panel-text">{text}</p>
-      <Key primary wide onClick={onSignIn}>Sign in with Google</Key>
-    </section>
   );
 }

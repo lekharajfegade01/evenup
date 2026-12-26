@@ -12,13 +12,13 @@ export const nameField = (doc, uid) => (doc.by === uid ? 'name' : 'byName');
  * Saved contacts together with everyone in the user's groups, each person once.
  * `uid` is set once their account is known, `id` when there is a saved contact, `linked` when that
  * contact is already shared with them, `via` is a group both are in, and `waiting` lists the
- * places in groups that they haven't taken yet. `at` is when they were added, where that is known.
+ * places in groups that they haven't taken yet. `ids` has more than one id if both added each other. `at` is when they were added, where that is known.
  */
 export function listContacts(docs, groups, uid) {
   const people = [];
   const newestFirst = [...groups].sort((a, b) => b.createdAt - a.createdAt);
   const person = (p) => {
-    people.push({ id: null, uid: null, linked: false, via: null, places: {}, groups: [], waiting: [], ...p });
+    people.push({ id: null, ids: [], uid: null, linked: false, via: null, places: {}, groups: [], waiting: [], ...p });
     return people.at(-1);
   };
   const byUid = (id) => people.find((p) => p.uid === id);
@@ -30,8 +30,10 @@ export function listContacts(docs, groups, uid) {
     const claimed = groups.map((g) => g.members[places[g.id]]?.uid).find((u) => u && u !== uid);
     const other = d.uids.find((u) => u !== uid) ?? claimed ?? null;
     const known = other && byUid(other);
-    if (known) known.places = { ...places, ...known.places };
-    else person({ id: d.id, doc: d, uid: other, linked: d.uids.length > 1, name: otherName(d, uid), places });
+    if (known) {
+      known.places = { ...places, ...known.places };
+      known.ids.push(d.id);
+    } else person({ id: d.id, ids: [d.id], doc: d, uid: other, linked: d.uids.length > 1, name: otherName(d, uid), places });
   }
 
   const each = (wanted, find) => {

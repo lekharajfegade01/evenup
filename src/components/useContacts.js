@@ -14,6 +14,7 @@ export function useContacts() {
     return {
       groups,
       docs,
+      ready: !!ready,
       contacts: ready ? listContacts(docs, groups, user.uid) : [],
       invites: ready ? listInvites(docs, groups, user.uid) : [],
     };

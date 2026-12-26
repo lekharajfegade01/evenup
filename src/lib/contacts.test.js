@@ -30,6 +30,14 @@ describe('contacts', () => {
     expect(list.map((c) => [c.id, c.uid])).toEqual([['c1', null], [null, 'r1']]);
   });
 
+  it('shows someone once when both added each other, and knows both records', () => {
+    const list = listContacts([
+      doc('c1', { name: 'Ravi', uids: ['me', 'r1'] }),
+      doc('c2', { name: 'Mee', by: 'r1', byName: 'Ravi K', uids: ['r1', 'me'], createdAt: 2 }),
+    ], [], 'me');
+    expect(list.map((c) => [c.name, c.id, c.ids])).toEqual([['Ravi', 'c1', ['c1', 'c2']]]);
+  });
+
   it('leaves out the user and removed people', () => {
     expect(listContacts([], [group('A', 1, { m1: { name: 'Gone', uid: null, removed: true } })], 'me')).toEqual([]);
   });

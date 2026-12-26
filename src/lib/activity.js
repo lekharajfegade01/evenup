@@ -1,9 +1,9 @@
+import { CATEGORIES, categoryOf } from './categories.js';
 import { shortDate } from './format.js';
 import { toInput } from './money.js';
-import { asYou } from './names.js';
+import { asYou, listNames } from './names.js';
 
 const receiver = (e) => Object.keys(e.splits)[0];
-const list = (names) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]);
 
 /**
  * Everything that happened in a group, newest first. Groups and expenses made before the log
@@ -43,21 +43,30 @@ export function namesFor(group, log, uid) {
   return { name, who: (by) => name(idOf[by]), idOf: (by) => idOf[by] };
 }
 
-const splitText = (e, { name, cash }) => {
-  if (e.mode === 'equal') return `equally between ${list(Object.keys(e.splits).map((id) => name(id)))}`;
-  const [values, show] = e.mode === 'percent' ? [e.pct, (v) => `${toInput(v)}%`] : [e.splits, cash];
-  return Object.entries(values).map(([id, v]) => `${name(id)} ${show(v)}`).join(', ');
+const sorted = (values) => Object.keys(values).sort().map((id) => [id, values[id]]);
+const amounts = (values, { name, cash }) => Object.entries(values).map(([id, v]) => `${name(id)} ${cash(v)}`).join(', ');
+
+const payersText = (e, words) => (e.payers ? amounts(e.payers, words) : words.name(e.paidBy));
+
+// What was typed for each person, and how it reads.
+const TYPED = {
+  exact: (e) => e.splits,
+  percent: (e) => e.pct,
+  shares: (e) => e.shares,
 };
-const splitKey = (e) => {
-  const values = e.mode === 'percent' ? e.pct : e.splits;
-  return JSON.stringify([e.mode, Object.keys(values).sort().map((id) => [id, e.mode === 'equal' || values[id]])]);
+const splitText = (e, words) => {
+  if (e.mode === 'equal') return `equally between ${listNames(Object.keys(e.splits).map((id) => words.name(id)))}`;
+  const show = { exact: words.cash, percent: (v) => `${toInput(v)}%`, shares: (v) => `${toInput(v)} ${v === 100 ? 'share' : 'shares'}` };
+  return amounts(TYPED[e.mode](e), { ...words, cash: show[e.mode] });
 };
+const splitKey = (e) => JSON.stringify([e.mode, e.mode === 'equal' ? Object.keys(e.splits).sort() : sorted(TYPED[e.mode](e))]);
 
 // label, what to compare, how to show it
 const EXPENSE = [
   ['Name', (e) => e.desc, (e) => e.desc],
   ['Amount', (e) => e.amount, (e, { cash }) => cash(e.amount)],
-  ['Paid by', (e) => e.paidBy, (e, { name }) => name(e.paidBy)],
+  ['Category', categoryOf, (e) => CATEGORIES[categoryOf(e)][0]],
+  ['Paid by', (e) => JSON.stringify(sorted(e.payers ?? { [e.paidBy]: 0 })), payersText],
   ['Date', (e) => e.date, (e) => shortDate(e.date)],
   ['Split', splitKey, splitText],
 ];
@@ -79,9 +88,9 @@ export function describe(l, words) {
   const payment = e?.type === 'payment';
   const summary = () => (payment
     ? [`${name(e.paidBy)} paid ${name(receiver(e))} ${cash(e.amount)}`]
-    : [`${cash(e.amount)}, paid by ${name(e.paidBy)}`, `Split: ${splitText(e, words)}`]);
+    : [`${cash(e.amount)}, paid by ${payersText(e, words)}`, `Split: ${splitText(e, words)}`]);
   switch (l.kind) {
-    case 'created': return { title: `${by} made the group "${l.name}"`, details: l.names.length ? [`With ${list(l.names)}`] : [] };
+    case 'created': return { title: `${by} made the group "${l.name}"`, details: l.names.length ? [`With ${listNames(l.names)}`] : [] };
     case 'renamed': return { title: `${by} renamed the group`, details: [`${l.was} → ${l.name}`] };
     case 'person-added': return { title: `${by} added ${l.name}`, details: [] };
     case 'person-renamed': return {

@@ -79,7 +79,7 @@ export default function ContactsDialog({ contacts, onSaved, onClose }) {
               )}
               {open.key === c.key && open.what === 'edit' && (
                 <EditContact contact={c} onSave={(name) => rename(c, name)}
-                  onRemove={() => { store.deleteContact(c.id).catch(fail); setOpen({}); }} />
+                  onRemove={() => { c.ids.forEach((id) => store.deleteContact(id).catch(fail)); setOpen({}); }} />
               )}
             </li>
           ))}

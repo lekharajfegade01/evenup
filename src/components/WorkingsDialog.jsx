@@ -1,4 +1,6 @@
 import { shortDate } from '../lib/format.js';
+import { balances, paidOf, settlePlan } from '../lib/money.js';
+import { payerNames } from '../lib/names.js';
 import { Dialog } from './ui.jsx';
 
 /** Shows the sums behind "Who pays whom": each person's total, item by item, then the payments that clear them. */
@@ -9,7 +11,7 @@ export default function WorkingsDialog({ view, name, cash, onClose }) {
     : bal[id] < 0 ? `owes ${cash(-bal[id])}` : 'settled');
   const owed = Object.values(bal).reduce((t, v) => t + Math.max(v, 0), 0);
   // What it would take to pay back every bill on its own.
-  const oneByOne = rows.reduce((t, e) => t + Object.keys(e.splits).filter((id) => id !== e.paidBy).length, 0);
+  const oneByOne = rows.reduce((t, e) => t + settlePlan(balances([], [e])).length, 0);
   const anyPayment = rows.some((e) => e.type === 'payment');
 
   return (
@@ -56,21 +58,21 @@ export default function WorkingsDialog({ view, name, cash, onClose }) {
 }
 
 function Items({ id, rows, name, cash, signed, total }) {
-  const mine = rows.filter((e) => e.paidBy === id || e.splits[id]);
+  const mine = rows.filter((e) => paidOf(e, id) || e.splits[id]);
   if (!mine.length) return null;
   return (
     <details>
       <summary aria-label={`See each item: ${name(id)}`}>See each item</summary>
       <ul>
         {mine.map((e) => {
-          const paid = e.paidBy === id ? e.amount : 0;
+          const paid = paidOf(e, id);
           const share = e.splits[id] ?? 0;
           const payment = e.type === 'payment';
           return (
             <li key={e.id}>
               <span>{!payment ? e.desc : paid ? `Payment to ${name(Object.keys(e.splits)[0])}` : `Payment from ${name(e.paidBy)}`}</span>
               <b>{signed(paid - share)}</b>
-              <p>{shortDate(e.date)}{!payment && `, ${paid ? `paid ${cash(paid)}` : `${name(e.paidBy)} paid`}, share ${cash(share)}`}</p>
+              <p>{shortDate(e.date)}{!payment && `, ${paid ? `paid ${cash(paid)}` : `${payerNames(e, name)} paid`}, share ${cash(share)}`}</p>
             </li>
           );
         })}

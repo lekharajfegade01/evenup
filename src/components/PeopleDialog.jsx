@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { inviteContact } from '../lib/contacts.js';
 import { money } from '../lib/format.js';
+import { payersOf } from '../lib/money.js';
 import { tidy } from '../lib/names.js';
 import { isDemo, newId } from '../lib/store.js';
 import { Dialog, Field, Key, useApp } from './ui.jsx';
@@ -11,11 +12,11 @@ import InviteLink from './InviteLink.jsx';
 import { useContacts } from './useContacts.js';
 
 export default function PeopleDialog({ group, me, name, bal, entries, onClose }) {
-  const { store, user, fail } = useApp();
+  const { store, user, say, fail } = useApp();
   const { contacts, docs } = useContacts();
   const [listing, setListing] = useState(false);
   const [editing, setEditing] = useState(null);
-  const used = new Set(entries.flatMap((e) => [e.paidBy, ...Object.keys(e.splits)]));
+  const used = new Set(entries.flatMap((e) => [...Object.keys(payersOf(e)), ...Object.keys(e.splits)]));
   const everyone = Object.entries(group.members);
   const active = everyone.filter(([, m]) => !m.removed);
   const removed = everyone.filter(([, m]) => m.removed);
@@ -31,14 +32,18 @@ export default function PeopleDialog({ group, me, name, bal, entries, onClose })
   const others = contacts.filter((c) => !c.groups.some((g) => g.id === group.id)
     && !removed.some(([, m]) => (c.uid && m.removed === c.uid) || tidy(m.name) === tidy(c.name)));
 
-  const add = async (contact) => {
+  const invite = (contact, mid) => inviteContact(store, user, contact, [{ id: group.id, name: group.name, mid }]).saved.catch(fail);
+  const add = (contact) => {
     const mid = newId();
-    try {
-      await store.setMember(group.id, mid, { name: contact.name, uid: null, at: Date.now() }, { kind: 'person-added', name: contact.name });
-      if (contact.uid || contact.id) await inviteContact(store, user, contact, [{ id: group.id, name: group.name, mid }]).saved;
-    } catch (err) {
-      fail(err);
-    }
+    store.setMember(group.id, mid, { name: contact.name, uid: null, at: Date.now() }, { kind: 'person-added', name: contact.name }).catch(fail);
+    if (contact.uid || contact.id) invite(contact, mid);
+  };
+  const restore = (id, m) => {
+    store.restoreMember(group.id, id, m).catch(fail);
+    // Joining again needs a new invite: in the app for a connected contact, by link for anyone else.
+    const contact = contacts.find((c) => c.linked && (m.removed === true ? tidy(c.name) === tidy(m.name) : c.uid === m.removed));
+    if (contact) invite(contact, id);
+    else if (m.removed !== true) say(`${m.name} is back on the list. Send them the invite link to join again.`);
   };
   const rename = (id, m, to) => {
     if (to !== m.name) {
@@ -96,7 +101,7 @@ export default function PeopleDialog({ group, me, name, bal, entries, onClose })
                     <span>{m.name}{balance(id)}</span>
                     {(owner || m.removed === true) && (
                       <Key small aria-label={`Undo removing ${m.name}`}
-                        onClick={() => store.restoreMember(group.id, id, m).catch(fail)}>Undo</Key>
+                        onClick={() => restore(id, m)}>Undo</Key>
                     )}
                   </div>
                 </li>

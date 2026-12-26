@@ -44,6 +44,13 @@ npm test        # money calculations
 - **Contacts** lists each person once, however many groups you share, and only you can see your list. It shows who has
   signed in with Google (a green or red lamp on the G), the groups you share and when they were added. Names are typed only here; for a group you pick from the list. Those who have joined get
   an invite in the app and join with one tap; a contact's personal invite link is needed only once.
+- An expense can have several payers, by amount or by percent. It can be split equally, by amount, by percent or by
+  shares (2 for a couple, 1 for a single person).
+- Each expense has a category. The app picks one from the description, and you can change it.
+- **Analysis** shows where the money went, when, and who paid more than their share, for one group or all of them.
+  Groups in different currencies are never added together.
+- **Full report** can be sent as a WhatsApp summary, downloaded as a CSV file for Excel, or saved as a PDF.
+  The summary has no group link in it, because that link is also the invite.
 - **How it's worked out**, under Who pays whom, shows the sums behind it: each person's total, item by item, and the payments.
 - **Activity** lists everything that happened in a group and who did it: people, expenses, edits and payments.
   The app saves each line together with its change, and nobody can edit a line afterwards.

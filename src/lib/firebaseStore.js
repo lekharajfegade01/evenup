@@ -1,7 +1,7 @@
 import { initializeApp } from 'firebase/app';
 import { GoogleAuthProvider, getAuth, onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
 import {
-  arrayRemove, arrayUnion, collection, deleteDoc, deleteField, doc, getDocs, initializeFirestore, onSnapshot,
+  arrayRemove, arrayUnion, collection, deleteDoc, deleteField, doc, getDocsFromServer, initializeFirestore, onSnapshot,
   persistentLocalCache, persistentMultipleTabManager, query, setDoc, updateDoc, where, writeBatch,
 } from 'firebase/firestore';
 
@@ -23,6 +23,8 @@ export function createFirebaseStore(config) {
     return batch.commit();
   };
   const contactRef = (cid) => doc(db, 'contacts', cid);
+  // Parts that only some entries have: an edit takes out the ones it no longer needs.
+  const extras = ['payers', 'payersPct', 'pct', 'shares', 'category'];
   const withId = (d) => ({ ...d.data(), id: d.id });
 
   // A brand-new group shows up locally a moment before the server knows about it, and the
@@ -59,10 +61,10 @@ export function createFirebaseStore(config) {
       watch(entriesRef(gid), (s) => onData(s.docs.map(withId)), onError),
     watchLog: (gid, onData, onError) =>
       watch(logRef(gid), (s) => onData(s.docs.map(withId)), onError),
-    createGroup: async (group, log) => {
+    // The id is known at once, so that a group can be made and used without a connection.
+    createGroup: (group, log) => {
       const { id } = doc(collection(db, 'groups'));
-      await save(id, log, (batch, ref) => batch.set(ref, group));
-      return id;
+      return { id, saved: save(id, log, (batch, ref) => batch.set(ref, group)) };
     },
     joinGroup: (gid, mid, member) =>
       save(gid, { kind: 'joined', mid, name: member.name }, (batch, ref) => batch.update(ref, {
@@ -89,12 +91,16 @@ export function createFirebaseStore(config) {
       const ref = doc(entriesRef(gid));
       return save(gid, { kind: 'added', eid: ref.id, entry }, (batch) => batch.set(ref, entry));
     },
+    // An update, not a set: that would bring back an entry someone else has just deleted.
     editEntry: (gid, { id, ...was }, entry) =>
-      save(gid, { kind: 'edited', eid: id, entry, was }, (batch) => batch.set(doc(entriesRef(gid), id), entry)),
+      save(gid, { kind: 'edited', eid: id, entry, was }, (batch) =>
+        batch.update(doc(entriesRef(gid), id), 
+          { ...Object.fromEntries(extras.map((key) => [key, deleteField()])), ...entry })),
     deleteEntry: (gid, { id, ...was }) =>
       save(gid, { kind: 'deleted', eid: id, was }, (batch) => batch.delete(doc(entriesRef(gid), id))),
+    // Asks the server, so that it stops right away without a connection instead of halfway.
     deleteGroup: async (gid) => {
-      const docs = (await Promise.all([getDocs(entriesRef(gid)), getDocs(logRef(gid))])).flatMap((s) => s.docs);
+      const docs = (await Promise.all([getDocsFromServer(entriesRef(gid)), getDocsFromServer(logRef(gid))])).flatMap((s) => s.docs);
       for (let i = 0; i < docs.length; i += 400) {
         const batch = writeBatch(db);
         docs.slice(i, i + 400).forEach((d) => batch.delete(d.ref));

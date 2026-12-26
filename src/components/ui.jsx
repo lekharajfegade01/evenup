@@ -57,15 +57,16 @@ function useRolling(target) {
 export function Display({ cents, currency }) {
   const { theme } = useApp();
   const shown = useRolling(cents);
+  const text = (v) => (theme === 'soft' ? money(Math.abs(v), currency) : (Math.abs(v) / 100).toFixed(2));
   const caption = cents > 0 ? 'You are owed' : cents < 0 ? 'You owe' : 'All settled up';
   return (
     <div className={`display ${cents < 0 ? 'owing' : ''}`}>
       <p>{caption}<span className="sr-only"> {money(Math.abs(cents), currency)}</span></p>
-      <div className="digits" aria-hidden="true">
-        {theme === 'soft' ? <strong>{money(Math.abs(shown), currency)}</strong> : (
+      <div className="digits" aria-hidden="true" style={{ '--length': text(cents).length }}>
+        {theme === 'soft' ? <strong>{text(shown)}</strong> : (
           <>
             <b>{CURRENCIES[currency] ?? currency}</b>
-            <span>{(Math.abs(shown) / 100).toFixed(2)}</span>
+            <span>{text(shown)}</span>
           </>
         )}
       </div>

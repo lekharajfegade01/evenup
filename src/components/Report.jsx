@@ -1,5 +1,10 @@
 import { useEffect } from 'react';
 import { money, shortDate, today } from '../lib/format.js';
+import { byCategory } from '../lib/analysis.js';
+import { CATEGORIES, categoryOf } from '../lib/categories.js';
+import { listNames } from '../lib/names.js';
+import { summaryText, toCsv } from '../lib/share.js';
+import { CategoryBars } from './Bars.jsx';
 import { Key, Screws } from './ui.jsx';
 import SplitChart from './SplitChart.jsx';
 
@@ -8,6 +13,7 @@ export default function Report({ group, bal, plan, people, rows }) {
   // The report gets passed around, so it uses real names instead of "You".
   const name = (id) => group.members[id]?.name ?? 'Former member';
   const cash = (v) => money(v, group.currency);
+  const paidText = (e) => (e.payers ? listNames(Object.entries(e.payers).map(([id, v]) => `${name(id)} paid ${cash(v)}`)) : `${name(e.paidBy)} paid`);
   const history = [...rows].reverse(); // oldest first
   const expenses = history.filter((e) => e.type === 'expense');
   const total = expenses.reduce((t, e) => t + e.amount, 0);
@@ -18,6 +24,14 @@ export default function Report({ group, bal, plan, people, rows }) {
     return () => { document.title = before; };
   }, [group.name]);
 
+  const facts = { group, bal, plan, people, rows, name };
+  const whatsapp = () => window.open(`https://wa.me/?text=${encodeURIComponent(summaryText(facts))}`, '_blank', 'noopener');
+  const download = () => {
+    const url = URL.createObjectURL(new Blob([toCsv(facts)], { type: 'text/csv;charset=utf-8' }));
+    Object.assign(document.createElement('a'), { href: url, download: `${group.name.replace(/[\\/:*?"<>|]/g, ' ').trim()} expenses.csv` }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  };
+
   const first = history[0]?.date;
   const last = history.at(-1)?.date;
 
@@ -25,6 +39,8 @@ export default function Report({ group, bal, plan, people, rows }) {
     <article className="report">
       <div className="report-keys">
         <Key onClick={() => { location.hash = `#/g/${group.id}`; }}>Back</Key>
+        <Key className="whatsapp" onClick={whatsapp}>WhatsApp</Key>
+        <Key onClick={download}>Download for Excel</Key>
         <Key primary onClick={() => window.print()}>Save as PDF</Key>
       </div>
 
@@ -70,6 +86,13 @@ export default function Report({ group, bal, plan, people, rows }) {
           ))}
         </ul>
 
+        {expenses.length > 0 && (
+          <>
+            <h2>Where the money went</h2>
+            <CategoryBars totals={byCategory(expenses)} cash={cash} />
+          </>
+        )}
+
         <h2>Everything, in order</h2>
         <ul>
           {history.map((e) => (
@@ -78,7 +101,7 @@ export default function Report({ group, bal, plan, people, rows }) {
                 <span>{e.type === 'expense' ? e.desc : `${name(e.paidBy)} paid ${name(Object.keys(e.splits)[0])}`}</span>
                 <span>{cash(e.amount)}</span>
               </span>
-              <span className="line-sub">{shortDate(e.date)}, {e.type === 'expense' ? `${name(e.paidBy)} paid` : 'payment'}</span>
+              <span className="line-sub">{shortDate(e.date)}, {e.type === 'expense' ? `${CATEGORIES[categoryOf(e)][0]}, ${paidText(e)}` : 'payment'}</span>
               {e.type === 'expense' && (
                 <span className="line-sub">Split: {Object.entries(e.splits).map(([id, v]) => `${name(id)} ${cash(v)}`).join(', ')}</span>
               )}

@@ -1,65 +1,90 @@
 import { useState } from 'react';
-import { parseAmount, splitEqual, splitPercent, sum, toInput } from '../lib/money.js';
+import { parseAmount, splitEqual, splitParts, sum, toInput } from '../lib/money.js';
 import { money, today } from '../lib/format.js';
 import { isSame } from '../lib/activity.js';
+import { CATEGORIES, guessCategory } from '../lib/categories.js';
 import { Dialog, Field, Key, KeyBank, useApp } from './ui.jsx';
 import DeleteKey from './DeleteKey.jsx';
 
-const MODES = [['equal', 'Equally'], ['exact', 'By amount'], ['percent', 'By percent']];
+const MODES = [['equal', 'Equally'], ['exact', 'Amount'], ['percent', 'Percent'], ['shares', 'Shares']];
+const PAYER_MODES = [['exact', 'Amount'], ['percent', 'Percent']];
+const SEVERAL = 'several';
 const inputs = (values) => Object.fromEntries(Object.entries(values ?? {}).map(([id, v]) => [id, toInput(v)]));
+
+/** Reads what was typed for each person. There are `parts`, in money, only once it all adds up. */
+function assign(mode, typed, ids, amount, cash) {
+  const values = Object.fromEntries(ids.map((id) => [id, typed[id]?.trim() ? parseAmount(typed[id]) : 0]));
+  if (Object.values(values).includes(null)) return { hint: 'Use plain numbers with up to 2 decimals.' };
+  const given = Object.fromEntries(Object.entries(values).filter(([, v]) => v));
+  const total = sum(given);
+  if (mode === 'shares') {
+    if (!total) return { hint: 'Give at least one person a share.' };
+    if (Math.max(...Object.values(given)) > 10000) return { hint: 'Use up to 100 shares for a person.' };
+    return { given, parts: splitParts(amount, given), hint: `${toInput(total)} ${total === 100 ? 'share' : 'shares'} in all, ${cash(Math.round((amount * 100) / total))} for each.` };
+  }
+  const left = (mode === 'exact' ? amount : 10000) - total;
+  const show = (v) => (mode === 'exact' ? cash(v) : `${toInput(v)}%`);
+  if (left) return { hint: left > 0 ? `${show(left)} left to assign.` : `${show(-left)} too much.` };
+  return { given, parts: mode === 'exact' ? given : splitParts(amount, given), hint: 'Adds up.' };
+}
 
 export default function ExpenseDialog({ group, me, name, entry, onClose }) {
   const { store, user, fail } = useApp();
   // Leave out removed people, unless they are already on this entry.
-  const onEntry = entry ? [entry.paidBy, ...Object.keys(entry.splits)] : [];
+  const onEntry = entry ? [entry.paidBy, ...Object.keys(entry.payers ?? {}), ...Object.keys(entry.splits)] : [];
   const ids = [...new Set([...Object.keys(group.members).filter((id) => !group.members[id].removed), ...onEntry])];
   const [desc, setDesc] = useState(entry?.desc ?? '');
   const [amountText, setAmountText] = useState(entry ? toInput(entry.amount) : '');
-  const [paidBy, setPaidBy] = useState(entry?.paidBy ?? me);
+  const [picked, setPicked] = useState(entry?.category); // until then, the category follows the description
+  const [paidBy, setPaidBy] = useState(entry?.payers ? SEVERAL : entry?.paidBy ?? me);
+  const [payerMode, setPayerMode] = useState(entry?.payersPct ? 'percent' : 'exact');
+  const [paid, setPaid] = useState(() => ({ exact: inputs(entry?.payers), percent: inputs(entry?.payersPct) }));
   const [date, setDate] = useState(entry?.date ?? today());
   const [mode, setMode] = useState(entry?.mode ?? 'equal');
   const [included, setIncluded] = useState(() => new Set(entry?.mode === 'equal' ? Object.keys(entry.splits) : ids));
-  const [exact, setExact] = useState(() => (entry?.mode === 'exact' ? inputs(entry.splits) : {}));
-  const [pct, setPct] = useState(() => inputs(entry?.pct));
+  const [typed, setTyped] = useState(() => ({
+    exact: entry?.mode === 'exact' ? inputs(entry.splits) : {},
+    percent: inputs(entry?.pct),
+    shares: entry?.shares ? inputs(entry.shares) : Object.fromEntries(ids.map((id) => [id, '1'])),
+  }));
 
   const amount = parseAmount(amountText);
   const cash = (v) => money(v, group.currency);
+  const several = paidBy === SEVERAL;
 
-  // Typed values for the current mode; null marks a box that isn't a valid number.
-  const typed = mode === 'exact' ? exact : pct;
-  const values = Object.fromEntries(ids.map((id) => [id, typed[id]?.trim() ? parseAmount(typed[id]) : 0]));
-  const nonZero = Object.fromEntries(Object.entries(values).filter(([, v]) => v));
-
-  let splits = null;
-  let hint;
-  if (!amount) hint = amountText ? 'Enter an amount above zero, like 250 or 99.50.' : 'Enter the amount to see each share.';
-  else if (mode === 'equal') {
-    const who = ids.filter((id) => included.has(id));
-    if (who.length) splits = splitEqual(amount, who);
-    hint = who.length ? `${cash(Math.ceil(amount / who.length))} each, split between ${who.length}.` : 'Pick at least one person.';
-  } else if (Object.values(values).includes(null)) hint = 'Use plain numbers with up to 2 decimals.';
+  let split = {};
+  let payers = {};
+  if (!amount) split.hint = amountText ? 'Enter an amount above zero, like 250 or 99.50.' : 'Enter the amount to see each share.';
   else {
-    const left = (mode === 'exact' ? amount : 10000) - sum(values);
-    const show = (v) => (mode === 'exact' ? cash(v) : `${toInput(v)}%`);
-    if (left === 0) {
-      splits = mode === 'exact' ? nonZero : splitPercent(amount, nonZero);
-      hint = 'Adds up.';
-    } else hint = left > 0 ? `${show(left)} left to assign.` : `${show(-left)} too much.`;
+    if (several) payers = assign(payerMode, paid[payerMode], ids, amount, cash);
+    if (mode === 'equal') {
+      const who = ids.filter((id) => included.has(id));
+      split = who.length
+        ? { parts: splitEqual(amount, who), hint: `${cash(Math.ceil(amount / who.length))} each, split between ${who.length}.` }
+        : { hint: 'Pick at least one person.' };
+    } else split = assign(mode, typed[mode], ids, amount, cash);
   }
+  const ready = split.parts && (!several || payers.parts);
 
   const save = (e) => {
     e.preventDefault();
-    if (!splits) return;
+    if (!ready) return;
+    const above0 = (parts) => Object.fromEntries(Object.entries(parts).filter(([, v]) => v > 0));
+    const paidIn = several ? above0(payers.parts) : { [paidBy]: amount };
+    const biggest = Object.keys(paidIn).reduce((a, b) => (paidIn[b] > paidIn[a] ? b : a));
     const next = {
-      type: 'expense', desc: desc.trim(), amount, paidBy, mode, date,
-      splits: Object.fromEntries(Object.entries(splits).filter(([, v]) => v > 0)),
-      ...(mode === 'percent' && { pct: nonZero }),
+      type: 'expense', desc: desc.trim(), amount, paidBy: biggest, mode, date,
+      splits: above0(split.parts),
+      ...(mode === 'percent' && { pct: split.given }),
+      ...(mode === 'shares' && { shares: split.given }),
+      ...(Object.keys(paidIn).length > 1 && { payers: paidIn, ...(payerMode === 'percent' && { payersPct: payers.given }) }),
+      ...(picked && { category: picked }),
       createdAt: entry?.createdAt ?? Date.now(),
       createdBy: entry?.createdBy ?? user.uid,
     };
     // Not awaited: Firestore applies it on the device at once and syncs in the background.
     if (!entry) store.addEntry(group.id, next).catch(fail);
-    else if (!isSame(entry, next)) store.editEntry(group.id, entry, next).catch(fail);
+    else if (!isSame(entry, next)) store.editEntry(group.id, entry, next).catch((err) => fail(err, "Your change wasn't saved. Someone has deleted this expense."));
     onClose();
   };
 
@@ -80,45 +105,75 @@ export default function ExpenseDialog({ group, me, name, entry, onClose }) {
           <input value={desc} onChange={(e) => setDesc(e.target.value)} maxLength={80} required pattern=".*\S.*" placeholder="Dinner" />
         </Field>
         <div className="pair">
-          <Field label="Paid by">
-            <select value={paidBy} onChange={(e) => setPaidBy(e.target.value)}>
-              {ids.map((id) => <option key={id} value={id}>{name(id)}</option>)}
+          <Field label="Category">
+            <select value={picked ?? guessCategory(desc)} onChange={(e) => setPicked(e.target.value)}>
+              {Object.entries(CATEGORIES).map(([id, [text, emoji]]) => <option key={id} value={id}>{emoji} {text}</option>)}
             </select>
           </Field>
           <Field label="Date">
             <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
           </Field>
         </div>
+        <Field label="Paid by">
+          <select value={paidBy} onChange={(e) => setPaidBy(e.target.value)}>
+            {ids.map((id) => <option key={id} value={id}>{name(id)}</option>)}
+            {ids.length > 1 && <option value={SEVERAL}>2 or more people</option>}
+          </select>
+        </Field>
+        {several && (
+          <section aria-label="Who paid how much">
+            <KeyBank label="Who paid how much" name="payer-mode" options={PAYER_MODES} value={payerMode} onChange={setPayerMode} />
+            <Amounts {...{ ids, name, cash }} mode={payerMode} currency={group.currency} parts={payers.parts}
+              typed={paid[payerMode]} onType={(values) => setPaid({ ...paid, [payerMode]: values })} />
+            <p className={`hint ${payers.parts ? 'ok' : ''}`} role="status">{payers.hint}</p>
+          </section>
+        )}
 
-        <KeyBank label="Split" name="mode" options={MODES} value={mode} onChange={setMode} />
+        <section aria-label="Split">
+          <KeyBank label="Split" name="mode" options={MODES} value={mode} onChange={setMode} />
+          {mode === 'shares' && <p className="hint note">For example, 2 for a couple and 1 for a single person.</p>}
+          {mode !== 'equal' ? (
+            <Amounts {...{ ids, name, cash, mode }} currency={group.currency} parts={split.parts}
+              typed={typed[mode]} onType={(values) => setTyped({ ...typed, [mode]: values })} />
+          ) : (
+            <ul className="shares">
+              {ids.map((id) => (
+                <li key={id}>
+                  <label>
+                    <input type="checkbox" className="peg" checked={included.has(id)} onChange={() => toggle(id)} />
+                    <span>{name(id)}</span>
+                    <b>{split.parts?.[id] ? cash(split.parts[id]) : ''}</b>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className={`hint ${split.parts ? 'ok' : ''}`} role="status">{split.hint}</p>
+        </section>
 
-        <ul className="shares">
-          {ids.map((id) => (
-            <li key={id}>
-              {mode === 'equal' ? (
-                <label>
-                  <input type="checkbox" className="peg" checked={included.has(id)} onChange={() => toggle(id)} />
-                  <span>{name(id)}</span>
-                  <b>{splits?.[id] ? cash(splits[id]) : ''}</b>
-                </label>
-              ) : (
-                <label>
-                  <span>{name(id)}</span>
-                  <span className="slot short">
-                    <input inputMode="decimal" autoComplete="off" value={typed[id] ?? ''} placeholder="0"
-                      onChange={(e) => (mode === 'exact' ? setExact : setPct)({ ...typed, [id]: e.target.value })} />
-                  </span>
-                  <span className="unit">{mode === 'exact' ? group.currency : '%'}</span>
-                </label>
-              )}
-            </li>
-          ))}
-        </ul>
-        <p className={`hint ${splits ? 'ok' : ''}`} role="status">{hint}</p>
-
-        <Key type="submit" primary wide disabled={!splits}>{entry ? 'Save changes' : 'Save expense'}</Key>
+        <Key type="submit" primary wide disabled={!ready}>{entry ? 'Save changes' : 'Save expense'}</Key>
         {entry && <DeleteKey what="expense" onDelete={() => { store.deleteEntry(group.id, entry).catch(fail); onClose(); }} />}
       </form>
     </Dialog>
+  );
+}
+
+/** A box to type in for each person. What isn't typed in money also shows what it comes to. */
+function Amounts({ ids, name, cash, mode, currency, parts, typed, onType }) {
+  return (
+    <ul className="shares">
+      {ids.map((id) => (
+        <li key={id}>
+          <label>
+            <span>{name(id)}{mode !== 'exact' && parts?.[id] > 0 && <small>{cash(parts[id])}</small>}</span>
+            <span className="slot short">
+              <input inputMode="decimal" autoComplete="off" value={typed[id] ?? ''} placeholder="0"
+                onChange={(e) => onType({ ...typed, [id]: e.target.value })} />
+            </span>
+            <span className="unit">{{ exact: currency, percent: '%', shares: '×' }[mode]}</span>
+          </label>
+        </li>
+      ))}
+    </ul>
   );
 }

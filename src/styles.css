@@ -170,15 +170,15 @@ body {
 .display.owing { --glow: #ff9a66; }
 .display::after { content: ''; position: absolute; inset: 0 0 55%; background: linear-gradient(rgb(255 255 255 / 0.13), rgb(255 255 255 / 0.03)); pointer-events: none; }
 .display p { font-weight: 600; }
-.digits { display: flex; align-items: baseline; justify-content: flex-end; gap: 12px; margin-top: 8px; }
+/* Long sums get smaller digits, so that they fit on a narrow phone. */
+.digits { container-type: inline-size; display: flex; align-items: baseline; justify-content: flex-end; gap: 12px; margin-top: 8px; }
 .digits b { font: 600 1.5rem/1 Barlow, sans-serif; }
-.digits span { font: 400 clamp(1.7rem, 8.4vw, 2.7rem)/1.1 Segments, monospace; letter-spacing: 0.07em; margin-right: -0.07em; text-shadow: 0 0 14px color-mix(in srgb, var(--glow) 55%, transparent); }
+.digits span { font: 400 min(clamp(1.7rem, 8.4vw, 2.7rem), (100cqw - 60px) / (var(--length) * 0.9))/1.1 Segments, monospace; letter-spacing: 0.07em; margin-right: -0.07em; text-shadow: 0 0 14px color-mix(in srgb, var(--glow) 55%, transparent); }
 
 .desk { display: grid; gap: 34px; max-width: 1080px; margin: 0 auto; align-items: start; }
 .keypad { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .keypad .big { grid-column: 1 / -1; font-size: 1.3rem; }
 .keypad .big > span { min-height: 62px; }
-.keypad .across { grid-column: 1 / -1; }
 
 /* ---- Recesses ---- */
 .tray, .shares, .log {
@@ -196,6 +196,7 @@ body {
 .shares .key > span { flex: none; }
 .shares li > div > span > b { display: block; font-weight: 400; font-size: 0.95rem; opacity: 0.85; }
 .unit { width: 2.4em; }
+.shares small { display: block; font-size: 0.95rem; opacity: 0.85; font-variant-numeric: tabular-nums; }
 .shares li > .row-form { display: block; padding: 0 0 14px; }
 .row-form .field { margin-top: 2px; }
 .shares li > .about { display: block; min-height: 0; padding: 0 0 12px; font-size: 0.95rem; overflow-wrap: anywhere; }
@@ -249,6 +250,7 @@ body {
 .hint { margin-top: 12px; font-weight: 600; color: #ffc9a8; }
 .hint.ok { color: #9df0d3; }
 .hint.note { font-weight: 400; color: inherit; }
+.hint.note + .shares { margin-top: 10px; }
 .list-head { margin: 16px 0 6px; font-size: 1.05rem; font-weight: 600; }
 .log li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; align-items: baseline; padding: 10px 0; overflow-wrap: anywhere; }
 .log b { font-weight: 600; }
@@ -295,11 +297,24 @@ body {
 .bar { display: flex; align-items: center; gap: 1ch; height: 18px; }
 .bar i { min-width: 2px; width: calc((100% - var(--room)) * var(--size)); height: 14px; border-radius: 0 4px 4px 0; background: var(--ink); transition: width 0.5s cubic-bezier(0.2, 0.8, 0.3, 1); }
 .bar > span { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.chart small { display: block; margin-top: 2px; font-size: 0.875rem; color: var(--paper-dim); overflow-wrap: anywhere; }
 .chart-tip {
   position: absolute; z-index: 2; right: 0; top: -5px; max-width: 100%; padding: 6px 10px; border-radius: 5px;
   background: #142423; color: #eef6f3; box-shadow: 0 4px 10px rgb(0 0 0 / 0.45); font: 400 0.9rem/1.35 Barlow, sans-serif;
   visibility: hidden; opacity: 0; transition: opacity 0.15s; pointer-events: none;
 }
+.filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0 12px; }
+.columns { position: relative; }
+.columns .chart-tip { left: 0; right: auto; top: 8px; }
+.columns ol { display: flex; gap: 2px; height: 150px; margin: 14px 0 34px; padding: 0; list-style: none; border-bottom: 1px solid var(--paper-dim); }
+.columns ol li { position: static; flex: 1; display: grid; grid-template-rows: 100%; align-items: end; justify-items: center; min-width: 0; padding: 0; }
+.columns ol i { width: min(100%, 24px); min-height: 2px; height: calc(100% * var(--size)); border-radius: 4px 4px 0 0; background: var(--ink-paid); }
+.columns ol li:hover i, .columns ol li:focus i { filter: brightness(1.25); }
+.columns ol li > span[aria-hidden] { grid-row: 2; justify-self: center; width: 0; display: flex; justify-content: center; padding-top: 6px; font-size: 0.8rem; white-space: nowrap; color: var(--paper-dim); }
+.columns .dense li > span[aria-hidden] { justify-self: start; justify-content: start; }
+.columns summary { width: fit-content; padding: 8px 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.columns details li { display: flex; justify-content: space-between; gap: 14px; padding: 5px 0; }
+.columns details li b { margin: 0; }
 .chart li:hover .chart-tip, .chart li:focus .chart-tip { visibility: visible; opacity: 1; }
 
 /* ---- Group drawers ---- */
@@ -368,7 +383,8 @@ body {
 
 /* ---- Report ---- */
 .report { max-width: 720px; margin: 0 auto; }
-.report-keys { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+.report-keys { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; margin-bottom: 18px; }
+.report-keys .key:first-child { margin-right: auto; }
 .report .machine { z-index: 1; }
 .report .receipt { margin-top: -8px; padding-top: 44px; filter: none; }
 .report .receipt h2 { margin-top: 30px; padding-bottom: 8px; text-align: left; }
@@ -381,6 +397,7 @@ body {
 .report-totals dd { margin: 0; font-size: 1.5rem; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .report .chart { padding: 14px 6px 4px; box-shadow: none; background: none; border-bottom: 1px dashed var(--paper-dim); }
 .report .chart li { overflow: visible; border: 0; }
+.report-note { padding: 10px 6px 0; color: var(--paper-dim); }
 .report-made { margin-top: 22px; text-align: center; color: var(--paper-dim); }
 
 /* ---- Dialog ---- */

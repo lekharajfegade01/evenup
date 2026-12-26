@@ -38,7 +38,7 @@ export function createFirebaseStore(config) {
   return {
     onUser: (cb) =>
       onAuthStateChanged(auth, (u) =>
-        cb(u && { uid: u.uid, name: (u.displayName || u.email || 'Me').slice(0, 40) })),
+        cb(u && { uid: u.uid, name: (u.displayName || u.email || 'Me').slice(0, 40), email: u.email })),
     signIn: () => signInWithPopup(auth, new GoogleAuthProvider()),
     signOut: () => signOut(auth),
     watchGroups: (uid, onData, onError) =>

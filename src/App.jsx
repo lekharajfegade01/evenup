@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { isDemo, loadStore } from './lib/store.js';
-import { AppContext, Key, Screws } from './components/ui.jsx';
+import { AppContext, Dialog, Key, Screws } from './components/ui.jsx';
 import Groups from './components/Groups.jsx';
 import Group from './components/Group.jsx';
 import Join from './components/Join.jsx';
@@ -15,6 +15,7 @@ export default function App() {
   const [user, setUser] = useState(undefined); // undefined: still checking, null: signed out
   const [route, setRoute] = useState(parseHash);
   const [notice, setNotice] = useState(null);
+  const [profile, setProfile] = useState(false);
 
   const say = useCallback((text) => setNotice({ text, at: Date.now() }), []);
   const fail = useCallback((err) => {
@@ -65,9 +66,19 @@ export default function App() {
       <header className="topbar">
         <a href="#/" className="nameplate">EvenUp</a>
         <LampSwitch />
-        {user && !isDemo && <Key small onClick={() => store.signOut().catch(fail)}>Sign out</Key>}
+        {user && !isDemo && <Key small onClick={() => setProfile(true)}>Profile</Key>}
       </header>
       <main>{screen}</main>
+      {profile && user && (
+        <Dialog title="Profile" onClose={() => setProfile(false)}>
+          <dl className="profile">
+            <div><dt>Name</dt><dd>{user.name}</dd></div>
+            <div><dt>Email</dt><dd>{user.email}</dd></div>
+          </dl>
+          <p className="panel-text">People in your groups see your name. They don't see your email.</p>
+          <Key wide onClick={() => { setProfile(false); store.signOut().catch(fail); }}>Sign out</Key>
+        </Dialog>
+      )}
       {isDemo && <p className="demo-note">Demo mode: saved in this browser only, not shared with friends.</p>}
       <div className="notice-area" role="status">
         {notice && <div key={notice.at} className="notice">{notice.text}</div>}

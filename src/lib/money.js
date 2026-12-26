@@ -34,6 +34,17 @@ export function splitPercent(total, pct) {
   return Object.fromEntries(rows.map((r) => [r.id, r.share]));
 }
 
+/** What each person paid, their share of the expenses, and the payments they sent and received. */
+export function personTotals(ids, entries) {
+  const people = Object.fromEntries(ids.map((id) => [id, { paid: 0, share: 0, sent: 0, received: 0 }]));
+  for (const e of entries) {
+    const expense = e.type === 'expense';
+    people[e.paidBy][expense ? 'paid' : 'sent'] += e.amount;
+    for (const [id, v] of Object.entries(e.splits)) people[id][expense ? 'share' : 'received'] += v;
+  }
+  return people;
+}
+
 /** Positive = is owed money, negative = owes. A payment is an entry whose only share is the receiver's. */
 export function balances(memberIds, entries) {
   const bal = Object.fromEntries(memberIds.map((id) => [id, 0]));

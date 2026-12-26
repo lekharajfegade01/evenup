@@ -22,6 +22,8 @@
   --paper-dim: #5d6668;
   --plus: #12663f;
   --minus: #a5341f;
+  --ink-paid: #1c5cab;
+  --ink-share: #a06500;
   --amber-hi: #ffd05c;
   --amber: #f0ad1d;
   --amber-side: #9c6a04;
@@ -233,6 +235,9 @@ body {
 .share-keys .key { flex: 1; }
 .hint { margin-top: 12px; font-weight: 600; color: #ffc9a8; }
 .hint.ok { color: #9df0d3; }
+.hint.note { font-weight: 400; color: inherit; }
+.list-head { margin: 16px 0 6px; font-size: 1.05rem; font-weight: 600; }
+.list-head small { margin-left: 4px; font-size: 0.95rem; font-weight: 400; }
 
 .peg {
   appearance: none; flex: none; width: 28px; height: 28px; border-radius: 50%; cursor: pointer;
@@ -244,6 +249,35 @@ body {
   background: radial-gradient(circle at 40% 28%, #fff0c0, var(--amber) 45%, var(--amber-side)); box-shadow: 0 2px 3px rgb(0 0 0 / 0.7);
 }
 .peg:checked::after { scale: 1; }
+
+/* ---- Profile card ---- */
+.profile { padding: 14px 18px; border-radius: 4px; background: var(--paper); color: var(--paper-ink); box-shadow: 0 0 0 4px #9ba5a4, 0 0 0 5px #5a6564, 0 3px 4px 4px rgb(0 0 0 / 0.35), inset 0 3px 4px rgb(0 0 0 / 0.25); }
+.profile div + div { margin-top: 10px; }
+.profile dt { font-size: 0.9rem; color: var(--paper-dim); }
+.profile dd { margin: 0; font-size: 1.15rem; font-weight: 600; overflow-wrap: anywhere; }
+
+/* ---- Split chart: ink on a strip of paper ---- */
+.chart {
+  padding: 12px 14px 6px; border-radius: 3px; background: var(--paper); color: var(--paper-ink);
+  font: 400 0.9rem/1.35 'IBM Plex Mono', monospace;
+  box-shadow: 0 0 0 5px var(--well), 0 6px 0 rgb(255 255 255 / 0.16), inset 0 4px 5px rgb(0 0 0 / 0.3);
+}
+.till .chart { margin-bottom: 14px; }
+.chart figcaption { display: flex; gap: 20px; color: var(--paper-dim); }
+.chart figcaption span::before { content: ''; display: inline-block; width: 12px; height: 12px; margin-right: 7px; border-radius: 3px; vertical-align: -1px; background: var(--ink); }
+.chart .paid { --ink: var(--ink-paid); }
+.chart .share { --ink: var(--ink-share); }
+.chart li { position: relative; padding: 9px 0; }
+.chart li b { display: block; margin-bottom: 3px; font-weight: 600; overflow-wrap: anywhere; }
+.bar { display: flex; align-items: center; gap: 1ch; height: 18px; }
+.bar i { min-width: 2px; width: calc((100% - var(--room)) * var(--size)); height: 14px; border-radius: 0 4px 4px 0; background: var(--ink); transition: width 0.5s cubic-bezier(0.2, 0.8, 0.3, 1); }
+.bar > span { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.chart-tip {
+  position: absolute; z-index: 2; right: 0; top: -5px; max-width: 100%; padding: 6px 10px; border-radius: 5px;
+  background: #142423; color: #eef6f3; box-shadow: 0 4px 10px rgb(0 0 0 / 0.45); font: 400 0.9rem/1.35 Barlow, sans-serif;
+  visibility: hidden; opacity: 0; transition: opacity 0.15s; pointer-events: none;
+}
+.chart li:hover .chart-tip, .chart li:focus .chart-tip { visibility: visible; opacity: 1; }
 
 /* ---- Group drawers ---- */
 .drawers { display: grid; gap: 12px; }
@@ -322,6 +356,8 @@ body {
 .report .line-main .minus { color: var(--minus); }
 .report-totals { display: flex; flex-wrap: wrap; gap: 10px 32px; margin-top: 16px; padding: 12px 18px; border-radius: 12px; background: #081210; color: #63f2cf; box-shadow: inset 0 4px 9px #000, 0 1px 0 rgb(255 255 255 / 0.25); }
 .report-totals dd { margin: 0; font-size: 1.5rem; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.report .chart { padding: 14px 6px 4px; box-shadow: none; background: none; border-bottom: 1px dashed var(--paper-dim); }
+.report .chart li { overflow: visible; border: 0; }
 .report-made { margin-top: 22px; text-align: center; color: var(--paper-dim); }
 
 /* ---- Dialog ---- */
@@ -359,7 +395,7 @@ dialog::backdrop { background: rgb(6 16 17 / 0.62); }
   * { print-color-adjust: exact; -webkit-print-color-adjust: exact; animation: none !important; }
   html, body { background: none; }
   body { min-height: 0; padding: 0; }
-  .topbar, .demo-note, .notice-area, .report-keys { display: none; }
+  .topbar, .demo-note, .notice-area, .report-keys, .chart-tip { display: none; }
   .report { max-width: none; }
   .report .machine { background: linear-gradient(170deg, var(--body-hi), var(--body) 35%, var(--body-lo)); box-shadow: none; }
   .report .receipt { margin: 0; padding: 26px 8px 0; background: none; mask: none; }

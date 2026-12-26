@@ -1,21 +1,16 @@
 import { useEffect } from 'react';
 import { money, shortDate, today } from '../lib/format.js';
 import { Key, Screws } from './ui.jsx';
+import SplitChart from './SplitChart.jsx';
 
 /** Read-only summary of a group, laid out to be saved as a PDF from the browser's print window. */
-export default function Report({ group, bal, plan, rows }) {
+export default function Report({ group, bal, plan, people, rows }) {
   // The report gets passed around, so it uses real names instead of "You".
   const name = (id) => group.members[id]?.name ?? 'Former member';
   const cash = (v) => money(v, group.currency);
   const history = [...rows].reverse(); // oldest first
   const expenses = history.filter((e) => e.type === 'expense');
   const total = expenses.reduce((t, e) => t + e.amount, 0);
-
-  const people = Object.fromEntries(Object.keys(bal).map((id) => [id, { paid: 0, share: 0, sent: 0, received: 0 }]));
-  for (const e of history) {
-    people[e.paidBy][e.type === 'expense' ? 'paid' : 'sent'] += e.amount;
-    for (const [id, v] of Object.entries(e.splits)) people[id][e.type === 'expense' ? 'share' : 'received'] += v;
-  }
 
   useEffect(() => {
     const before = document.title;
@@ -46,6 +41,7 @@ export default function Report({ group, bal, plan, rows }) {
 
       <div className="receipt">
         <h2>Each person</h2>
+        <SplitChart people={people} name={name} cash={cash} />
         <ul>
           {Object.entries(people).map(([id, p]) => (
             <li key={id} className="line">

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { balances, settlePlan } from '../lib/money.js';
+import { balances, personTotals, settlePlan } from '../lib/money.js';
 import { money, shortDate } from '../lib/format.js';
 import { Display, Key, Screws, useApp } from './ui.jsx';
 import { Missing } from './Join.jsx';
@@ -7,6 +7,7 @@ import ExpenseDialog from './ExpenseDialog.jsx';
 import PaymentDialog from './PaymentDialog.jsx';
 import PeopleDialog from './PeopleDialog.jsx';
 import Report from './Report.jsx';
+import SplitChart from './SplitChart.jsx';
 
 export default function Group({ gid, report }) {
   const { store, user, fail } = useApp();
@@ -26,6 +27,7 @@ export default function Group({ gid, report }) {
     return {
       bal,
       plan: settlePlan(bal),
+      people: personTotals(Object.keys(bal), entries),
       rows: [...entries].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt),
     };
   }, [group, entries]);
@@ -79,6 +81,13 @@ export default function Group({ gid, report }) {
             ))}
           </ul>
         </div>
+
+        {view.rows.some((e) => e.type === 'expense') && (
+          <>
+            <h2 className="engraved small">Split chart</h2>
+            <SplitChart people={view.people} name={name} cash={cash} />
+          </>
+        )}
       </section>
 
       <section className="printer" aria-label="History">

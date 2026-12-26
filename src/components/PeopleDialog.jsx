@@ -8,6 +8,12 @@ export default function PeopleDialog({ group, me, name, bal, entries, onClose })
   const { store, user, say, fail } = useApp();
   const [newName, setNewName] = useState('');
   const used = new Set(entries.flatMap((e) => [e.paidBy, ...Object.keys(e.splits)]));
+  const everyone = Object.entries(group.members);
+  // Nobody can join a demo group, so there it stays one list.
+  const lists = isDemo ? [['People', everyone]] : [
+    ['Joined', everyone.filter(([, m]) => m.uid)],
+    ['Not joined yet', everyone.filter(([, m]) => !m.uid)],
+  ];
   const link = `${location.href.split('#')[0]}#/join/${group.id}`;
 
   const add = (e) => {
@@ -34,19 +40,24 @@ export default function PeopleDialog({ group, me, name, bal, entries, onClose })
 
   return (
     <Dialog title="People" onClose={onClose}>
-      <ul className="shares">
-        {Object.entries(group.members).map(([id, m]) => (
-          <li key={id}>
-            <div>
-              <span>{name(id)}{!isDemo && !m.uid && <small> not joined yet</small>}</span>
-              <b>{bal[id] > 0 ? 'gets ' : bal[id] < 0 ? 'owes ' : ''}{bal[id] ? money(Math.abs(bal[id]), group.currency) : 'settled'}</b>
-              {!m.uid && !used.has(id) && (
-                <Key small aria-label={`Remove ${m.name}`} onClick={() => store.setMember(group.id, id, null).catch(fail)}>Remove</Key>
-              )}
-            </div>
-          </li>
-        ))}
-      </ul>
+      {lists.map(([heading, members]) => members.length > 0 && (
+        <section key={heading} aria-label={heading}>
+          {!isDemo && <h3 className="list-head">{heading} <small>{members.length}</small></h3>}
+          <ul className="shares">
+            {members.map(([id, m]) => (
+              <li key={id}>
+                <div>
+                  <span>{name(id)}</span>
+                  <b>{bal[id] > 0 ? 'gets ' : bal[id] < 0 ? 'owes ' : ''}{bal[id] ? money(Math.abs(bal[id]), group.currency) : 'settled'}</b>
+                  {!m.uid && !used.has(id) && (
+                    <Key small aria-label={`Remove ${m.name}`} onClick={() => store.setMember(group.id, id, null).catch(fail)}>Remove</Key>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
       <form className="inline" onSubmit={add}>
         <Field label="Add someone">
           <input value={newName} onChange={(e) => setNewName(e.target.value)} maxLength={40} required pattern=".*\S.*" placeholder="Name" />
@@ -61,6 +72,7 @@ export default function PeopleDialog({ group, me, name, bal, entries, onClose })
             <Field label="Invite link"><input readOnly value={link} onFocus={(e) => e.target.select()} /></Field>
             <Key onClick={copy}>Copy</Key>
           </div>
+          <p className="hint note">Anyone with this link can join, and can see the group's name and who is in it.</p>
           <div className="share-keys">
             <Key className="whatsapp" onClick={whatsapp}>WhatsApp</Key>
             {navigator.share && <Key onClick={share}>Share…</Key>}

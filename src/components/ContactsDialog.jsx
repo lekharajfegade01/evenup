@@ -5,7 +5,7 @@ import { isSelf, tidy } from '../lib/names.js';
 import { isDemo } from '../lib/store.js';
 import { Dialog, Field, Key, useApp } from './ui.jsx';
 import DeleteKey from './DeleteKey.jsx';
-import { GoogleKey, GoogleMark } from './GoogleMark.jsx';
+import { GoogleMark } from './GoogleMark.jsx';
 import InviteLink from './InviteLink.jsx';
 
 const added = (at) => Number.isFinite(at) && at ? `added ${shortDate(dayOf(at))}` : '';
@@ -47,7 +47,6 @@ export default function ContactsDialog({ contacts, onSaved, onClose }) {
   return (
     <Dialog title="Contacts" onClose={onClose}>
       <p className="panel-text">Add people here once, then pick them for any group. Only you can see this list.</p>
-      {!isDemo && contacts.length > 0 && <GoogleKey />}
       {contacts.length > 0 && (
         <ul className="shares">
           {contacts.map((c) => (

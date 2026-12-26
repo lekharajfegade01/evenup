@@ -12,11 +12,3 @@ export function GoogleMark({ on, id }) {
     </span>
   );
 }
-
-/** Says what the two lamps mean. */
-export const GoogleKey = () => (
-  <p className="google-key" aria-hidden="true">
-    <span><GoogleMark on /> Signed in</span>
-    <span><GoogleMark /> Not signed in yet</span>
-  </p>
-);

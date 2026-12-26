@@ -6,7 +6,7 @@ import { isDemo, newId } from '../lib/store.js';
 import { Dialog, Field, Key, Screws, useApp } from './ui.jsx';
 import TabBar from './TabBar.jsx';
 import ContactsDialog from './ContactsDialog.jsx';
-import { GoogleKey, GoogleMark } from './GoogleMark.jsx';
+import { GoogleMark } from './GoogleMark.jsx';
 import { useContacts } from './useContacts.js';
 
 export default function Groups() {
@@ -137,7 +137,6 @@ function NewGroup({ contacts, onClose }) {
                 ))}
               </div>
             )}
-            {!isDemo && contacts.length > 0 && <GoogleKey />}
             <p className="hint note">
               {contacts.length === 0 ? "You're added automatically. Add your friends to your contacts first, then pick them here."
                 : `You're added automatically.${isDemo ? '' : " Friends who are signed in get an invite in the app. Send the others the group's link."}`}

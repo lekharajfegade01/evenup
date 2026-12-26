@@ -4,10 +4,14 @@ import { today } from '../lib/format.js';
 import { Dialog, Field, Key, useApp } from './ui.jsx';
 import DeleteKey from './DeleteKey.jsx';
 
-export default function PaymentDialog({ group, me, name, entry, preset, onClose }) {
+export default function PaymentDialog({ group, me, name, bal, entry, preset, onClose }) {
   const { store, user, fail } = useApp();
   const start = entry ? { from: entry.paidBy, to: Object.keys(entry.splits)[0], amount: entry.amount } : preset;
-  const ids = [...new Set([...Object.keys(group.members), ...(entry ? [start.from, start.to] : [])])];
+  // Leave out removed people, unless they still owe, are owed or are on this payment.
+  const ids = [...new Set([
+    ...Object.keys(group.members).filter((id) => !group.members[id].removed || bal[id]),
+    ...(start ? [start.from, start.to] : []),
+  ])];
   const [from, setFrom] = useState(start?.from ?? me);
   const [to, setTo] = useState(start?.to ?? ids.find((id) => id !== me));
   const [amountText, setAmountText] = useState(start ? toInput(start.amount) : '');

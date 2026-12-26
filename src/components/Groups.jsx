@@ -4,9 +4,10 @@ import { CURRENCIES, defaultCurrency, money } from '../lib/format.js';
 import { isSelf } from '../lib/names.js';
 import { newId } from '../lib/store.js';
 import { Dialog, Field, Key, Screws, useApp } from './ui.jsx';
+import TabBar from './TabBar.jsx';
 
 export default function Groups() {
-  const { store, user, fail } = useApp();
+  const { store, user, fail, theme } = useApp();
   const [groups, setGroups] = useState(null);
   const [creating, setCreating] = useState(false);
 
@@ -28,6 +29,7 @@ export default function Groups() {
       <ul className="drawers">
         {sorted.map((g) => <Drawer key={g.id} group={g} />)}
       </ul>
+      {theme === 'soft' && <TabBar addLabel="New group" onAdd={() => setCreating(true)} />}
       {creating && <NewGroup onClose={() => setCreating(false)} />}
     </section>
   );
@@ -40,7 +42,7 @@ function Drawer({ group }) {
 
   const me = Object.keys(group.members).find((id) => group.members[id].uid === user.uid);
   const mine = entries ? balances(Object.keys(group.members), entries)[me] ?? 0 : null;
-  const count = Object.keys(group.members).length;
+  const count = Object.values(group.members).filter((m) => !m.removed).length;
 
   return (
     <li>

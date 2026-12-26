@@ -1,7 +1,7 @@
 import { initializeApp } from 'firebase/app';
 import { GoogleAuthProvider, getAuth, onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
 import {
-  arrayUnion, collection, deleteDoc, deleteField, doc, getDocs, initializeFirestore, onSnapshot,
+  arrayRemove, arrayUnion, collection, deleteDoc, deleteField, doc, getDocs, initializeFirestore, onSnapshot,
   persistentLocalCache, persistentMultipleTabManager, query, setDoc, updateDoc, where, writeBatch,
 } from 'firebase/firestore';
 
@@ -60,6 +60,18 @@ export function createFirebaseStore(config) {
         lastJoin: mid,
       }),
     setMember: (gid, mid, member) => updateDoc(groupRef(gid), { [`members.${mid}`]: member ?? deleteField() }),
+    renameGroup: (gid, name) => updateDoc(groupRef(gid), { name }),
+    // `removed` holds the person's uid if they had joined, so that it can be undone.
+    removeMember: (gid, mid, { name, uid }) =>
+      updateDoc(groupRef(gid), {
+        [`members.${mid}`]: { name, uid: null, removed: uid ?? true },
+        ...(uid && { memberUids: arrayRemove(uid), removedUids: arrayUnion(uid) }),
+      }),
+    restoreMember: (gid, mid, { name, removed }) =>
+      updateDoc(groupRef(gid), {
+        [`members.${mid}`]: { name, uid: null },
+        ...(removed !== true && { removedUids: arrayRemove(removed) }),
+      }),
     saveEntry: (gid, { id, ...entry }) => setDoc(id ? doc(entriesRef(gid), id) : doc(entriesRef(gid)), entry),
     deleteEntry: (gid, eid) => deleteDoc(doc(entriesRef(gid), eid)),
     deleteGroup: async (gid) => {

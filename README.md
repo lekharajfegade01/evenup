@@ -36,8 +36,10 @@ npm test        # money calculations
 
 ## How it works
 
+- **Theme** switches between Day, Night and Soft dark. The choice is saved on the device. PDF reports always print in the Day colours.
 - Amounts are stored as whole paise/cents, so shares always add up exactly.
 - A payment is stored like an expense whose only share belongs to the receiver.
 - The group's random id is its invite: anyone signed in who has the link can see the group's name and members, and join.
   Expenses are visible only after joining. Share links only with people you want in the group.
-- Any member can edit or delete any expense. Only the person who made a group can delete it.
+- Any member can edit or delete any expense. Only the person who made a group can delete it
+  or remove someone who has joined. A removed person can't use the invite link again unless that is undone.

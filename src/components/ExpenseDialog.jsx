@@ -9,8 +9,9 @@ const inputs = (values) => Object.fromEntries(Object.entries(values ?? {}).map((
 
 export default function ExpenseDialog({ group, me, name, entry, onClose }) {
   const { store, user, fail } = useApp();
-  // Keep anyone already on this entry, in case they were since removed from the group.
-  const ids = [...new Set([...Object.keys(group.members), ...Object.keys(entry?.splits ?? {})])];
+  // Leave out removed people, unless they are already on this entry.
+  const onEntry = entry ? [entry.paidBy, ...Object.keys(entry.splits)] : [];
+  const ids = [...new Set([...Object.keys(group.members).filter((id) => !group.members[id].removed), ...onEntry])];
   const [desc, setDesc] = useState(entry?.desc ?? '');
   const [amountText, setAmountText] = useState(entry ? toInput(entry.amount) : '');
   const [paidBy, setPaidBy] = useState(entry?.paidBy ?? me);

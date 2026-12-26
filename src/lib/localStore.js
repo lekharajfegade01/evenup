@@ -46,6 +46,10 @@ export function createLocalStore() {
         if (member) db.groups[gid].members[mid] = member;
         else delete db.groups[gid].members[mid];
       }),
+    renameGroup: async (gid, name) => change((db) => (db.groups[gid].name = name)),
+    removeMember: async (gid, mid, { name }) =>
+      change((db) => (db.groups[gid].members[mid] = { name, uid: null, removed: true })),
+    restoreMember: async (gid, mid, { name }) => change((db) => (db.groups[gid].members[mid] = { name, uid: null })),
     saveEntry: async (gid, { id = newId(), ...entry }) =>
       change((db) => ((db.entries[gid] ??= {})[id] = { ...entry, id })),
     deleteEntry: async (gid, eid) => change((db) => delete db.entries[gid][eid]),

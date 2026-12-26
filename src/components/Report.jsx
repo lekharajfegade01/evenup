@@ -35,7 +35,7 @@ export default function Report({ group, bal, plan, people, rows }) {
         <dl className="report-totals">
           <div><dt>Total spent</dt><dd>{cash(total)}</dd></div>
           <div><dt>Expenses</dt><dd>{expenses.length}</dd></div>
-          <div><dt>People</dt><dd>{Object.keys(group.members).length}</dd></div>
+          <div><dt>People</dt><dd>{Object.keys(people).length}</dd></div>
         </dl>
       </header>
 

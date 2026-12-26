@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { isDemo, loadStore } from './lib/store.js';
-import { AppContext, Dialog, Key, Screws } from './components/ui.jsx';
+import { applyTheme, savedTheme, THEMES } from './lib/theme.js';
+import { AppContext, Dialog, Key, KeyBank, Screws } from './components/ui.jsx';
 import Groups from './components/Groups.jsx';
 import Group from './components/Group.jsx';
 import Join from './components/Join.jsx';
@@ -16,6 +17,10 @@ export default function App() {
   const [route, setRoute] = useState(parseHash);
   const [notice, setNotice] = useState(null);
   const [profile, setProfile] = useState(false);
+  const [theme, setTheme] = useState(savedTheme);
+  const [themes, setThemes] = useState(false);
+  useLayoutEffect(() => applyTheme(theme), [theme]);
+  const pickTheme = (id) => { localStorage.setItem('theme', id); setTheme(id); };
 
   const say = useCallback((text) => setNotice({ text, at: Date.now() }), []);
   const fail = useCallback((err) => {
@@ -62,13 +67,19 @@ export default function App() {
   else screen = <Groups />;
 
   return (
-    <AppContext.Provider value={{ store, user, say, fail }}>
+    <AppContext.Provider value={{ store, user, say, fail, theme, openProfile: isDemo ? null : () => setProfile(true) }}>
       <header className="topbar">
         <a href="#/" className="nameplate">EvenUp</a>
-        <LampSwitch />
-        {user && !isDemo && <Key small onClick={() => setProfile(true)}>Profile</Key>}
+        <Key small onClick={() => setThemes(true)}>Theme</Key>
+        {user && !isDemo && <Key small className="profile-key" onClick={() => setProfile(true)}>Profile</Key>}
       </header>
       <main>{screen}</main>
+      {themes && (
+        <Dialog title="Theme" onClose={() => setThemes(false)}>
+          <KeyBank label="Look" name="theme" options={THEMES} value={theme} onChange={pickTheme} />
+          <p className="hint note">Saved on this device only. Your friends keep their own.</p>
+        </Dialog>
+      )}
       {profile && user && (
         <Dialog title="Profile" onClose={() => setProfile(false)}>
           <dl className="profile">
@@ -84,22 +95,6 @@ export default function App() {
         {notice && <div key={notice.at} className="notice">{notice.text}</div>}
       </div>
     </AppContext.Provider>
-  );
-}
-
-function LampSwitch() {
-  const [on, setOn] = useState(() => {
-    const saved = localStorage.getItem('lamp');
-    return saved ? saved === 'on' : !matchMedia('(prefers-color-scheme: dark)').matches;
-  });
-  useEffect(() => { document.documentElement.dataset.lamp = on ? 'on' : 'off'; }, [on]);
-  const toggle = () => { localStorage.setItem('lamp', on ? 'off' : 'on'); setOn(!on); };
-  return (
-    <label className="rocker">
-      <span>Lamp</span>
-      <input type="checkbox" role="switch" checked={on} onChange={toggle} />
-      <i aria-hidden="true" />
-    </label>
   );
 }
 

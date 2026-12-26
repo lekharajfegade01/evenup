@@ -1,0 +1,95 @@
+import { useState } from 'react';
+import { emojiFor } from '../lib/emoji.js';
+import { shortDate } from '../lib/format.js';
+import { Display, Key } from './ui.jsx';
+import Debts from './Debts.jsx';
+import SplitChart from './SplitChart.jsx';
+import TabBar, { Icon } from './TabBar.jsx';
+
+/** The group screen in the Soft dark theme: a balance card, expense cards and a bottom bar. */
+export default function SoftGroup({ group, view, me, name, cash, alone, setOpen }) {
+  const count = Object.values(group.members).filter((m) => !m.removed).length;
+  const people = () => setOpen({ kind: 'people' });
+  const add = () => setOpen({ kind: 'expense' });
+  return (
+    <div className="soft-desk">
+      <div className="soft-top">
+        <header className="soft-head">
+          <button type="button" className="badge" aria-label="People" onClick={people}><Icon name="people" /></button>
+          <div>
+            <h1>{group.name}</h1>
+            <p>{count} {count === 1 ? 'person' : 'people'}</p>
+          </div>
+          <Key small onClick={() => setOpen({ kind: 'group' })}>Edit group</Key>
+        </header>
+        <section className="soft-card balance" aria-label="Your balance">
+          <Display cents={view.bal[me] ?? 0} currency={group.currency} />
+          <div className="soft-keys">
+            <Key primary onClick={add}>+ Add expense</Key>
+            <Key onClick={() => setOpen({ kind: 'payment' })} disabled={alone}>Settle up</Key>
+          </div>
+        </section>
+      </div>
+
+      <section className="soft-debts">
+        <h2>Who pays whom</h2>
+        <Debts group={group} plan={view.plan} me={me} name={name} cash={cash} alone={alone}
+          onPay={(preset) => setOpen({ kind: 'payment', preset })} />
+      </section>
+
+      <section className="soft-history" aria-label="History">
+        <h2>Expenses</h2>
+        {view.rows.length === 0 && <p className="soft-card">Nothing here yet. Add your first expense.</p>}
+        <ul>
+          {view.rows.map((e) => (
+            <EntryCard key={e.id} entry={e} me={me} name={name} cash={cash}
+              onEdit={() => setOpen({ kind: e.type, entry: e })} />
+          ))}
+        </ul>
+      </section>
+
+      {view.rows.some((e) => e.type === 'expense') && (
+        <section className="soft-chart">
+          <h2>Split chart</h2>
+          <SplitChart people={view.people} name={name} cash={cash} />
+        </section>
+      )}
+
+      <TabBar group={group} addLabel="Add expense" onAdd={add} onPeople={people} hasReport={view.rows.length > 0} />
+    </div>
+  );
+}
+
+const SPLIT = { equal: 'Split equally', exact: 'Split by amount', percent: 'Split by percent' };
+
+function EntryCard({ entry: e, me, name, cash, onEdit }) {
+  const [split, setSplit] = useState(false);
+  const mine = e.paidBy === me;
+  const payment = e.type === 'payment';
+  const share = e.splits[me] ?? 0;
+  const net = (mine ? e.amount : 0) - share;
+  const title = payment ? `${name(e.paidBy)} paid ${name(Object.keys(e.splits)[0]).replace('You', 'you')}` : e.desc;
+  return (
+    <li className={`soft-card entry ${mine && !payment ? 'mine' : ''}`}>
+      <span className="emoji" aria-hidden="true">{payment ? '🤝' : emojiFor(e.desc)}</span>
+      <h3>{title}</h3>
+      <b>{cash(e.amount)}</b>
+      <p>{payment ? 'Payment' : `Paid by ${mine ? 'you' : name(e.paidBy)} • ${SPLIT[e.mode]}`}</p>
+      <time dateTime={e.date}>{shortDate(e.date)}</time>
+      {!payment && (
+        <p className={`pill ${net > 0 ? 'plus' : net < 0 ? 'minus' : ''}`}>
+          {net > 0 ? `You are owed ${cash(net)}` : net < 0 ? `You owe ${cash(-net)}` : share ? 'Just you' : 'Not involved'}
+        </p>
+      )}
+      <div className="soft-keys">
+        {!payment && <Key small aria-expanded={split} aria-label={`View split: ${title}`} onClick={() => setSplit(!split)}>{split ? 'Hide split' : 'View split'}</Key>}
+        <Key small aria-label={`Edit: ${title}`} onClick={onEdit}>Edit</Key>
+      </div>
+      {split && (
+        <ul className="tray">
+          {Object.entries(e.splits).map(([id, v]) => <li key={id}><span>{name(id)}</span><b>{cash(v)}</b></li>)}
+        </ul>
+      )}
+    </li>
+  );
+}

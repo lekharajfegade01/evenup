@@ -1,0 +1,33 @@
+import { isDemo } from '../lib/store.js';
+import { Key, useApp } from './ui.jsx';
+
+/** The fewest payments that settle the group, each with a key to record it and one to nudge whoever owes you. */
+export default function Debts({ group, plan, me, name, cash, alone, onPay }) {
+  const { fail } = useApp();
+
+  const remind = (p) => {
+    const link = isDemo ? '' : ` ${location.href.split('#')[0]}#/g/${group.id}`;
+    const text = `Hi ${name(p.from)}, you owe me ${cash(p.amount)} for "${group.name}".${link}`;
+    if (navigator.share) navigator.share({ text }).catch((err) => { if (err.name !== 'AbortError') fail(err); });
+    else window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+  };
+
+  return (
+    <div className="tray">
+      {plan.length === 0 && <p>{alone ? 'Add people to start splitting.' : 'Nobody owes anything.'}</p>}
+      <ul>
+        {plan.map((p) => (
+          <li key={p.from + p.to}>
+            <span>{name(p.from)} {p.from === me ? 'pay' : 'pays'} {p.to === me ? 'you' : name(p.to)}</span>
+            <b>{cash(p.amount)}</b>
+            <span className="row-keys">
+              <Key small onClick={() => onPay(p)}
+                aria-label={`Mark paid: ${name(p.from)} to ${name(p.to)}, ${cash(p.amount)}`}>Mark paid</Key>
+              {p.to === me && <Key small onClick={() => remind(p)} aria-label={`Remind ${name(p.from)}`}>Remind</Key>}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

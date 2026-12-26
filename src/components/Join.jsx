@@ -7,7 +7,10 @@ export default function Join({ gid }) {
   const [group, setGroup] = useState(undefined);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => store.watchGroup(gid, setGroup, fail), [store, gid, fail]);
+  useEffect(() => store.watchGroup(gid, setGroup, (err) => {
+    if (err.code === 'permission-denied') setGroup(null); // removed from the group
+    fail(err);
+  }), [store, gid, fail]);
   const already = group?.memberUids.includes(user.uid);
   useEffect(() => { if (already && !busy) location.replace(`#/g/${gid}`); }, [already, busy, gid]);
 
@@ -23,7 +26,7 @@ export default function Join({ gid }) {
 
   if (group === undefined) return <p className="waiting" role="status">Loading invite…</p>;
   if (!group) return <Missing />;
-  const open = Object.entries(group.members).filter(([, m]) => !m.uid);
+  const open = Object.entries(group.members).filter(([, m]) => !m.uid && !m.removed);
 
   return (
     <section className="machine narrow">
@@ -48,7 +51,7 @@ export const Missing = () => (
   <section className="machine narrow">
     <Screws />
     <h1 className="engraved">Group not found</h1>
-    <p className="panel-text">It may have been deleted, or the link is incomplete.</p>
+    <p className="panel-text">It may have been deleted, you may have been removed from it, or the link is incomplete.</p>
     <Key primary wide onClick={() => { location.hash = '#/'; }}>Go to your groups</Key>
   </section>
 );

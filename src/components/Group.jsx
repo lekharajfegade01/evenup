@@ -6,16 +6,22 @@ import { Missing } from './Join.jsx';
 import ExpenseDialog from './ExpenseDialog.jsx';
 import PaymentDialog from './PaymentDialog.jsx';
 import PeopleDialog from './PeopleDialog.jsx';
+import GroupDialog from './GroupDialog.jsx';
+import Debts from './Debts.jsx';
+import SoftGroup from './SoftGroup.jsx';
 import Report from './Report.jsx';
 import SplitChart from './SplitChart.jsx';
 
 export default function Group({ gid, report }) {
-  const { store, user, fail } = useApp();
+  const { store, user, fail, theme } = useApp();
   const [group, setGroup] = useState(undefined);
   const [entries, setEntries] = useState(null);
-  const [open, setOpen] = useState(null); // { kind: 'expense' | 'payment' | 'people', ...props }
+  const [open, setOpen] = useState(null); // { kind: 'expense' | 'payment' | 'people' | 'group', ...props }
 
-  useEffect(() => store.watchGroup(gid, setGroup, fail), [store, gid, fail]);
+  useEffect(() => store.watchGroup(gid, setGroup, (err) => {
+    if (err.code === 'permission-denied') setGroup(null); // removed from the group
+    fail(err);
+  }), [store, gid, fail]);
   const isMember = group?.memberUids.includes(user.uid);
   useEffect(() => {
     if (isMember) return store.watchEntries(gid, setEntries, fail);
@@ -23,7 +29,8 @@ export default function Group({ gid, report }) {
 
   const view = useMemo(() => {
     if (!group || !entries) return null;
-    const bal = balances(Object.keys(group.members), entries);
+    // Someone removed still counts here if an expense or payment includes them.
+    const bal = balances(Object.keys(group.members).filter((id) => !group.members[id].removed), entries);
     return {
       bal,
       plan: settlePlan(bal),
@@ -48,9 +55,27 @@ export default function Group({ gid, report }) {
 
   const me = Object.keys(group.members).find((id) => group.members[id].uid === user.uid);
   const name = (id) => (id === me ? 'You' : group.members[id]?.name ?? 'Former member');
-  const shared = { group, me, name, onClose: () => setOpen(null) };
+  const shared = { group, me, name, bal: view.bal, onClose: () => setOpen(null) };
   const cash = (v) => money(v, group.currency);
-  const alone = Object.keys(group.members).length < 2;
+  const alone = Object.keys(view.bal).length < 2;
+
+  const dialogs = (
+    <>
+      {open?.kind === 'expense' && <ExpenseDialog {...shared} entry={open.entry} />}
+      {open?.kind === 'payment' && <PaymentDialog {...shared} entry={open.entry} preset={open.preset ?? view.plan.find((p) => p.from === me || p.to === me)} />}
+      {open?.kind === 'people' && <PeopleDialog {...shared} entries={entries} />}
+      {open?.kind === 'group' && <GroupDialog group={group} onClose={shared.onClose} />}
+    </>
+  );
+
+  if (theme === 'soft') {
+    return (
+      <>
+        <SoftGroup {...{ group, view, me, name, cash, alone, setOpen }} />
+        {dialogs}
+      </>
+    );
+  }
 
   return (
     <div className="desk">
@@ -62,25 +87,13 @@ export default function Group({ gid, report }) {
           <Key primary className="big" onClick={() => setOpen({ kind: 'expense' })}>Add expense</Key>
           <Key onClick={() => setOpen({ kind: 'payment' })} disabled={alone}>Settle up</Key>
           <Key onClick={() => setOpen({ kind: 'people' })}>People</Key>
-          <Key className="full" onClick={() => { location.hash = `#/report/${gid}`; }} disabled={!view.rows.length}>Full report</Key>
+          <Key onClick={() => { location.hash = `#/report/${gid}`; }} disabled={!view.rows.length}>Full report</Key>
+          <Key onClick={() => setOpen({ kind: 'group' })}>Edit group</Key>
         </div>
 
         <h2 className="engraved small">Who pays whom</h2>
-        <div className="tray">
-          {view.plan.length === 0 && (
-            <p>{alone ? 'Add people to start splitting.' : 'Nobody owes anything.'}</p>
-          )}
-          <ul>
-            {view.plan.map((p) => (
-              <li key={p.from + p.to}>
-                <span>{name(p.from)} {p.from === me ? 'pay' : 'pays'} {p.to === me ? 'you' : name(p.to)}</span>
-                <b>{cash(p.amount)}</b>
-                <Key small onClick={() => setOpen({ kind: 'payment', preset: p })}
-                  aria-label={`Mark paid: ${name(p.from)} to ${name(p.to)}, ${cash(p.amount)}`}>Mark paid</Key>
-              </li>
-            ))}
-          </ul>
-        </div>
+        <Debts group={group} plan={view.plan} me={me} name={name} cash={cash} alone={alone}
+          onPay={(preset) => setOpen({ kind: 'payment', preset })} />
 
         {view.rows.some((e) => e.type === 'expense') && (
           <>
@@ -110,9 +123,7 @@ export default function Group({ gid, report }) {
         </div>
       </section>
 
-      {open?.kind === 'expense' && <ExpenseDialog {...shared} entry={open.entry} />}
-      {open?.kind === 'payment' && <PaymentDialog {...shared} entry={open.entry} preset={open.preset ?? view.plan.find((p) => p.from === me || p.to === me)} />}
-      {open?.kind === 'people' && <PeopleDialog {...shared} bal={view.bal} entries={entries} />}
+      {dialogs}
     </div>
   );
 }

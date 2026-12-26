@@ -12,13 +12,15 @@ service cloud.firestore {
           && g.memberUids is list;
       }
 
+      function isRemoved() { return uid() in resource.data.get('removedUids', []); }
+
       // Someone with the invite link adds only themselves, as a new member or by
       // taking a name nobody has claimed yet.
       function isJoining() {
         let mid = request.resource.data.lastJoin;
         let before = resource.data.members;
         let after = request.resource.data.members;
-        return !(uid() in resource.data.memberUids)
+        return !(uid() in resource.data.memberUids) && !isRemoved()
           && request.resource.data.diff(resource.data).affectedKeys()
                .hasOnly(['members', 'memberUids', 'lastJoin'])
           && request.resource.data.memberUids == resource.data.memberUids.concat([uid()])
@@ -32,15 +34,26 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'members']);
       }
 
+      // Whoever made the group can take people out, or let them back in with the link.
+      // Nobody can be put into memberUids this way.
+      function isOwnerEdit() {
+        return uid() == resource.data.createdBy
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['name', 'members', 'memberUids', 'removedUids'])
+          && uid() in request.resource.data.memberUids
+          && resource.data.memberUids.hasAll(request.resource.data.memberUids)
+          && request.resource.data.get('removedUids', []) is list;
+      }
+
       // The random 20-character group id is the invite: whoever has the link can see the
-      // group's name and members. Expenses stay closed until they join.
-      allow get: if request.auth != null;
+      // group's name and members, unless they were removed. Expenses stay closed until they join.
+      allow get: if request.auth != null && (resource == null || !isRemoved());
       allow list: if request.auth != null && uid() in resource.data.memberUids;
       allow create: if request.auth != null && validGroup(request.resource.data)
         && request.resource.data.createdBy == uid()
         && request.resource.data.memberUids == [uid()];
       allow update: if request.auth != null && validGroup(request.resource.data)
-        && (isMemberEdit() || isJoining());
+        && (isMemberEdit() || isOwnerEdit() || isJoining());
       allow delete: if request.auth != null && resource.data.createdBy == uid();
 
       match /entries/{eid} {

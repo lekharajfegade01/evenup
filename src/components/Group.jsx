@@ -124,8 +124,7 @@ export default function Group({ gid, report }) {
           {more && (<>
           <Key onClick={() => setOpen({ kind: 'people' })}>People</Key>
           <Key onClick={() => setOpen({ kind: 'activity' })}>Activity</Key>
-          <Key onClick={() => { location.hash = `#/report/${gid}`; }} disabled={!view.rows.length}>Full report</Key>
-          <Key onClick={() => { location.hash = `#/analysis/${gid}`; }} disabled={!view.rows.some((e) => e.type === 'expense')}>Analysis</Key>
+          <Key onClick={() => { location.hash = `#/report/${gid}`; }} disabled={!view.rows.length}>Report &amp; analysis</Key>
           <Key onClick={() => setOpen({ kind: 'group' })}>Edit group</Key>
           </>)}
         </div>

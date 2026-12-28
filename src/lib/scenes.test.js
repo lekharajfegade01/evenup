@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { byScene, sceneFor, typeOf, sceneLabel, sceneOf } from './scenes.js';
+import { byType, sceneFor, typeOf, sceneLabel, sceneOf } from './scenes.js';
 
 it('guesses a scene from the group name', () => {
   const guess = (name) => sceneOf({ name });
@@ -31,11 +31,12 @@ it('names each choice', () => {
   expect(['beach', 'none', 'auto', undefined].map(sceneLabel)).toEqual(['Beach', 'None', 'Match the name', 'Match the name']);
 });
 
-it('puts groups under their scene, keeping their order', () => {
-  const groups = [{ name: 'Goa' }, { name: 'Ravi and Asha' }, { name: 'Goa food trip', scene: 'food' }, { name: 'Krabi' }];
-  expect(byScene(groups).map(([label, list]) => [label, list.map((g) => g.name)])).toEqual([
-    ['Beach', ['Goa', 'Krabi']], ['Other', ['Ravi and Asha']], ['Food', ['Goa food trip']],
+it('puts groups under their type, keeping their order', () => {
+  const groups = [{ name: 'Pune flat' }, { name: 'Goa' }, { name: 'Office lunch', kind: 'flat' }, { name: 'Krabi' }];
+  expect(byType(groups).map(([label, list]) => [label, list.map((g) => g.name)])).toEqual([
+    ['Trips & events', ['Goa', 'Krabi']], ['Monthly expenses', ['Pune flat', 'Office lunch']],
   ]);
+  expect(byType([{ name: 'Goa' }]).map(([label]) => label)).toEqual(['Trips & events']);
 });
 
 describe('typeOf', () => {

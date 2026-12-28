@@ -1,30 +1,41 @@
 import { useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { dayTitle, money, shortDate, today } from '../lib/format.js';
-import { byCategory } from '../lib/analysis.js';
+import { dayTitle, money, shortDate, today, when } from '../lib/format.js';
+import { biggestOf, byCategory, overTime } from '../lib/analysis.js';
 import { byDay } from '../lib/days.js';
 import { CATEGORIES, categoryOf } from '../lib/categories.js';
-import { listNames } from '../lib/names.js';
+import { SPLIT, isSelf, listNames, paidByText } from '../lib/names.js';
 import { makesOwnPdf, reportPdf } from '../lib/pdf.js';
 import { summaryText, toCsv } from '../lib/share.js';
 import { unitList } from '../lib/units.js';
-import { CategoryBars } from './Bars.jsx';
-import { Dialog, Key, Screws } from './ui.jsx';
+import { CategoryBars, Columns } from './Bars.jsx';
+import { Dialog, Key, Screws, useApp } from './ui.jsx';
 import Scene from './Scene.jsx';
 import SplitChart from './SplitChart.jsx';
 
-/** Read-only summary of a group, to be saved as a PDF: from the browser's print window, or on an iPhone as a file the app writes. */
+/** A group's report and analysis in one, to be saved as a PDF: from the browser's print window, or on an iPhone as a file the app writes. */
 export default function Report({ group, bal, plan, people, rows, together, net }) {
   // The report gets passed around, so it uses real names instead of "You".
   const name = (id) => group.members[id]?.name ?? 'Former member';
   const cash = (v) => money(v, group.currency);
-  const paidText = (e) => (e.payers ? listNames(Object.entries(e.payers).map(([id, v]) => `${name(id)} paid ${cash(v)}`)) : `${name(e.paidBy)} paid`);
+  const paid = (e) => paidByText(e, name, cash);
   const history = [...rows].reverse(); // oldest first
   const expenses = history.filter((e) => e.type === 'expense');
   const payments = history.filter((e) => e.type === 'payment');
   const total = expenses.reduce((t, e) => t + e.amount, 0);
 
   const [sharing, setSharing] = useState(false);
+
+  // Others can't tell who "Me" is, so that name is asked for before the report goes to them.
+  const { store, user, fail } = useApp();
+  const mine = Object.keys(group.members).find((id) => group.members[id].uid === user.uid);
+  const unnamed = mine && isSelf(group.members[mine].name);
+  const saveName = (event) => {
+    event.preventDefault();
+    const to = new FormData(event.target).get('name').trim();
+    const m = group.members[mine];
+    if (to && !isSelf(to)) store.setMember(group.id, mine, { ...m, name: to }, { kind: 'person-renamed', name: to, was: m.name }).catch(fail);
+  };
 
   useEffect(() => {
     const before = document.title;
@@ -67,6 +78,14 @@ export default function Report({ group, bal, plan, people, rows, together, net }
         <Key onClick={() => { location.hash = `#/g/${group.id}`; }}>Back</Key>
         <Key primary onClick={() => setSharing(true)}>Share or export</Key>
       </div>
+
+      {unnamed && (
+        <form className="warn own-name" onSubmit={saveName}>
+          <label htmlFor="own-name">Others will read “{group.members[mine].name}” in this report. What is your name?</label>
+          <input id="own-name" name="name" maxLength={40} required />
+          <Key small type="submit">Save name</Key>
+        </form>
+      )}
 
       <header className="machine">
         <Screws />
@@ -128,6 +147,23 @@ export default function Report({ group, bal, plan, people, rows, together, net }
             <h2>Where the money went</h2>
             <CategoryBars totals={byCategory(expenses)} cash={cash} />
 
+            <h2>When</h2>
+            <Columns points={overTime(expenses)} cash={cash} />
+
+            {expenses.length > 1 && (
+              <>
+                <h2>Biggest expenses</h2>
+                <ul>
+                  {biggestOf(expenses).map((e) => (
+                    <li key={e.id} className="line">
+                      <span className="line-main"><span>{e.desc}</span><span>{cash(e.amount)}</span></span>
+                      <span className="line-sub">{shortDate(e.date)} • {paid(e)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+
             <h2>Day by day</h2>
             {byDay(expenses).map((day) => (
               <section key={day.date}>
@@ -139,8 +175,9 @@ export default function Report({ group, bal, plan, people, rows, together, net }
                         <span>{e.desc}</span>
                         <span>{cash(e.amount)}</span>
                       </span>
-                      <span className="line-sub">{CATEGORIES[categoryOf(e)][0]}, {paidText(e)}</span>
-                      <span className="line-sub">Split: {Object.entries(e.splits).map(([id, v]) => `${name(id)} ${cash(v)}`).join(', ')}</span>
+                      <span className="line-sub">{CATEGORIES[categoryOf(e)][0]}</span>
+                      <span className="line-sub">{paid(e)} • {SPLIT[e.mode]}</span>
+                      <span className="line-sub">Shares: {Object.entries(e.splits).map(([id, v]) => `${name(id)} ${cash(v)}`).join(', ')}</span>
                     </li>
                   ))}
                 </ul>

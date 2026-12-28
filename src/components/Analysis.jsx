@@ -92,7 +92,7 @@ export default function Analysis({ gid }) {
   return (
     <article className="report">
       <div className="report-keys">
-        <Key onClick={() => { location.hash = one ? `#/g/${gid}` : '#/'; }}>Back</Key>
+        <Key onClick={() => { location.hash = '#/'; }}>Back</Key>
       </div>
       <header className="machine">
         <Screws />

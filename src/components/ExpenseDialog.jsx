@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { parseAmount, splitEqual, splitParts, sum, toInput, typedAmount } from '../lib/money.js';
 import { money, shortDate, today } from '../lib/format.js';
+import { oddShares, unitsOf } from '../lib/units.js';
+import { listNames } from '../lib/names.js';
 import { isSame } from '../lib/activity.js';
 import { CATEGORIES, guessCategory } from '../lib/categories.js';
 import { Dialog, Field, Key, KeyBank, useApp } from './ui.jsx';
@@ -21,7 +23,9 @@ function assign(mode, typed, ids, amount, cash) {
   if (mode === 'shares') {
     if (!total) return { hint: 'Give at least one person a share.' };
     if (Math.max(...Object.values(given)) > 10000) return { hint: 'Use up to 100 shares for a person.' };
-    return { given, parts: splitParts(amount, given), hint: `${toInput(total)} ${total === 100 ? 'share' : 'shares'} in all, ${cash(Math.round((amount * 100) / total))} for each.` };
+    // "About" when the bill doesn't divide exactly, as the odd paise then go to some and not to others.
+    const about = (amount * 100) % total ? 'about ' : '';
+    return { given, parts: splitParts(amount, given), hint: `${total / 100} ${total === 100 ? 'share' : 'shares'} in all, ${about}${cash(Math.round((amount * 100) / total))} for each share.` };
   }
   const left = (mode === 'exact' ? amount : 10000) - total;
   const show = (v) => (mode === 'exact' ? cash(v) : `${toInput(v)}%`);
@@ -67,7 +71,7 @@ export default function ExpenseDialog({ group, me, name, entry, preset, onAdded,
     if (mode === 'equal') {
       const who = ids.filter((id) => included.has(id));
       split = who.length
-        ? { parts: splitEqual(amount, who), hint: `${cash(Math.ceil(amount / who.length))} each, split between ${who.length}.` }
+        ? { parts: splitEqual(amount, who), hint: `${amount % who.length ? 'about ' : ''}${cash(Math.round(amount / who.length))} each, split between ${who.length}.` }
         : { hint: 'Pick at least one person.' };
     } else split = assign(mode, typed[mode], ids, amount, cash);
   }
@@ -104,6 +108,8 @@ export default function ExpenseDialog({ group, me, name, entry, preset, onAdded,
     sharing === ids.length ? 'split equally' : `split equally between ${sharing}`,
     date === today() ? 'today' : shortDate(date),
   ].join(', ');
+
+  const odd = mode === 'shares' && split.given ? oddShares(split.given, unitsOf(group)) : {};
 
   const toggle = (id) => {
     const next = new Set(included);
@@ -156,7 +162,7 @@ export default function ExpenseDialog({ group, me, name, entry, preset, onAdded,
 
         <section aria-label="Split">
           <KeyBank label="Split" name="mode" options={MODES} value={mode} onChange={setMode} />
-          {mode === 'shares' && <p className="hint note">For example, 2 for a couple and 1 for a single person.</p>}
+          {mode === 'shares' && <p className="hint note">A share is one part of the bill. Give 2 to a name that stands for two people.</p>}
           {mode !== 'equal' ? (
             <Amounts {...{ ids, name, cash, mode }} currency={group.currency} parts={split.parts}
               typed={typed[mode]} onType={(values) => setTyped({ ...typed, [mode]: values })} />
@@ -174,6 +180,10 @@ export default function ExpenseDialog({ group, me, name, entry, preset, onAdded,
             </ul>
           )}
           <p className={`hint ${split.parts ? 'ok' : ''}`} role="status">{split.hint}</p>
+          <div role="status">
+            {odd.couple && <p className="warn">{listNames(odd.couple.map(name))} are each listed, so give each of them 1, unless one should really pay more.</p>}
+            {odd.same && <p className="warn">Everyone has the same number, so this is the same as Equally. Change a number only if someone should pay more.</p>}
+          </div>
         </section>
         </>)}
 
@@ -186,20 +196,33 @@ export default function ExpenseDialog({ group, me, name, entry, preset, onAdded,
   );
 }
 
-/** A box to type in for each person. What isn't typed in money also shows what it comes to. */
+/** A box to type in for each person, or for shares a count to tap up and down. What isn't typed in money also shows what it comes to. */
 function Amounts({ ids, name, cash, mode, currency, parts, typed, onType }) {
+  const who = (id) => <span>{name(id)}{mode !== 'exact' && parts?.[id] > 0 && <small>{cash(parts[id])}</small>}</span>;
+  // Shares are tapped up and down, so a digit typed beside the 1 already there can't make it 10.
+  const count = (id) => (parseAmount(typed[id] || '0') ?? 0) / 100;
+  const step = (id, by) => onType({ ...typed, [id]: String(Math.min(100, Math.max(0, count(id) + by))) });
   return (
     <ul className="shares">
       {ids.map((id) => (
         <li key={id}>
-          <label>
-            <span>{name(id)}{mode !== 'exact' && parts?.[id] > 0 && <small>{cash(parts[id])}</small>}</span>
-            <span className="slot short">
-              <input inputMode="decimal" autoComplete="off" value={typed[id] ?? ''} placeholder="0"
-                onChange={(e) => onType({ ...typed, [id]: typedAmount(e.target.value, typed[id]) })} />
-            </span>
-            <span className="unit">{{ exact: currency, percent: '%', shares: '×' }[mode]}</span>
-          </label>
+          {mode === 'shares' ? (
+            <div>
+              {who(id)}
+              <Key small aria-label={`One share less for ${name(id)}`} disabled={count(id) <= 0} onClick={() => step(id, -1)}>−</Key>
+              <output className="count" aria-label={`Shares for ${name(id)}`}>{count(id)}</output>
+              <Key small aria-label={`One share more for ${name(id)}`} disabled={count(id) >= 100} onClick={() => step(id, 1)}>+</Key>
+            </div>
+          ) : (
+            <label>
+              {who(id)}
+              <span className="slot short">
+                <input inputMode="decimal" autoComplete="off" value={typed[id] ?? ''} placeholder="0"
+                  onChange={(e) => onType({ ...typed, [id]: typedAmount(e.target.value, typed[id]) })} />
+              </span>
+              <span className="unit">{mode === 'exact' ? currency : '%'}</span>
+            </label>
+          )}
         </li>
       ))}
     </ul>

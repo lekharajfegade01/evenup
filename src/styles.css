@@ -258,6 +258,7 @@ body {
   box-shadow: inset 0 3px 5px rgb(0 0 0 / 0.75), 0 1px 0 rgb(255 255 255 / 0.28);
 }
 .slot.short { width: 120px; }
+.shares .count { min-width: 2.2em; text-align: center; font-size: 1.2rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .slot input, .slot select {
   display: block; width: 100%; min-width: 0; height: 44px; padding: 0 12px; border: 0; border-radius: 6px;
   background: var(--paper); color: var(--paper-ink); font: 400 1.05rem Barlow, sans-serif;
@@ -341,6 +342,10 @@ body {
 
 /* ---- Profile card ---- */
 .profile { padding: 14px 18px; border-radius: 4px; background: var(--paper); color: var(--paper-ink); box-shadow: 0 0 0 4px #9ba5a4, 0 0 0 5px #5a6564, 0 3px 4px 4px rgb(0 0 0 / 0.35), inset 0 3px 4px rgb(0 0 0 / 0.25); }
+.avatar { border-radius: 50%; object-fit: cover; }
+.profile-key > span { grid-auto-flow: column; gap: 6px; }
+.profile-key .avatar { width: 20px; height: 20px; }
+.avatar.large { display: block; width: 88px; height: 88px; margin: 0 auto 14px; }
 .profile div + div { margin-top: 10px; }
 .profile dt { font-size: 0.9rem; color: var(--paper-dim); }
 .profile dd { margin: 0; font-size: 1.15rem; font-weight: 600; overflow-wrap: anywhere; }
@@ -688,3 +693,18 @@ html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: stable; } /* the pa
 /* The usual way an expense is split, in one line; a tap opens the rest. */
 .usual { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; margin: 0; padding: 12px 14px; border: 1px dashed currentColor; border-radius: 10px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .usual b { flex: none; text-decoration: underline; text-underline-offset: 3px; }
+
+/* Something that may be a mistake, though it can still be saved. */
+.own-name { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 18px; }
+.own-name label { flex: 1 0 100%; }
+.own-name input { flex: 1; min-width: 0; }
+@media print { .own-name { display: none; } }
+.warn { margin: 10px 0 0; padding: 10px 14px; border-radius: 10px; background: var(--amber-hi); color: #16302f; font-weight: 600; }
+
+/* How to use the app. */
+.help-key > span { min-width: 36px; font-weight: 700; }
+.help { margin-top: 10px; padding: 12px 14px; border-radius: 10px; background: var(--paper); color: var(--paper-ink); }
+.help summary { font-weight: 600; cursor: pointer; }
+.help ul { margin: 10px 0 0; padding-left: 20px; }
+.help li + li, .help p { margin-top: 8px; }
+@media print { .help-key { display: none; } }

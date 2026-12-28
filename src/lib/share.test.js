@@ -12,9 +12,9 @@ const view = { group: { name: 'Goa', currency: 'INR' }, bal, plan: settlePlan(ba
 
 it('writes a table that a spreadsheet reads back unchanged', () => {
   const lines = toCsv(view).split('\r\n');
-  expect(lines[0]).toBe('\ufeffDate,Type,What for,Category,Paid by,Amount (INR),Ravi: share,"\'=Asha, ""A"": share",सैम: share');
-  expect(lines[1]).toBe('2025-12-20,Expense,"Hotel, 2 nights",Rent and stay,"Ravi 600.50, =Asha, ""A"" 300.00",900.50,300.17,300.17,300.16');
-  expect(lines[2]).toBe('2025-12-23,Payment,सैम paid Ravi,,सैम,100.00');
+  expect(lines[0]).toBe('\ufeffDate,Type,What for,Category,Paid by,How split,Amount (INR),Ravi: share,"\'=Asha, ""A"": share",सैम: share');
+  expect(lines[1]).toBe('2025-12-20,Expense,"Hotel, 2 nights",Rent and stay,"Ravi 600.50, =Asha, ""A"" 300.00",Split equally,900.50,300.17,300.17,300.16');
+  expect(lines[2]).toBe('2025-12-23,Payment,सैम paid Ravi,,सैम,,100.00');
   expect(lines.at(-2)).toBe('सैम,0.00,300.16,100.00,0.00,-200.16'); // a negative number stays a number
 });
 

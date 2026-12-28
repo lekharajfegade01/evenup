@@ -140,3 +140,11 @@ export function Dialog({ title, onClose, className = '', children }) {
     </dialog>
   );
 }
+
+/** The signed-in person's Google photo, or what is given in its place when there is none or it won't load. */
+export function Photo({ src, className = '', fallback = null }) {
+  const [broken, setBroken] = useState(null);
+  if (!src || broken === src) return fallback;
+  // Google may refuse the picture when told which site is asking.
+  return <img className={`avatar ${className}`} src={src} alt="" referrerPolicy="no-referrer" onError={() => setBroken(src)} />;
+}

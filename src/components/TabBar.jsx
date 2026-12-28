@@ -1,4 +1,4 @@
-import { useApp } from './ui.jsx';
+import { Photo, useApp } from './ui.jsx';
 
 const ICONS = {
   groups: <><rect x="4" y="4" width="7" height="7" rx="2" /><rect x="13" y="4" width="7" height="7" rx="2" /><rect x="4" y="13" width="7" height="7" rx="2" /><rect x="13" y="13" width="7" height="7" rx="2" /></>,
@@ -13,7 +13,7 @@ export const Icon = ({ name }) => <svg className="icon" viewBox="0 0 24 24" aria
 
 /** Bottom bar of the soft themes. Inside a group it shows that group's people, activity and report. */
 export default function TabBar({ group, addLabel, onAdd, onPeople, onContacts, onActivity, hasReport }) {
-  const { openProfile } = useApp();
+  const { openProfile, user } = useApp();
   const tab = (icon, text) => <><Icon name={icon} />{text}</>;
   return (
     <nav className="tabbar" aria-label="Main">
@@ -24,7 +24,7 @@ export default function TabBar({ group, addLabel, onAdd, onPeople, onContacts, o
       {group && <button type="button" onClick={onActivity}>{tab('activity', 'Activity')}</button>}
       {group && <button type="button" disabled={!hasReport} onClick={() => { location.hash = `#/report/${group.id}`; }}>{tab('report', 'Report')}</button>}
       {!group && <a href="#/analysis">{tab('analysis', 'Analysis')}</a>}
-      {!group && openProfile && <button type="button" className="account" onClick={openProfile}>{tab('account', 'Account')}</button>}
+      {!group && openProfile && <button type="button" className="account" onClick={openProfile}><Photo src={user?.photo} className="icon" fallback={<Icon name="account" />} />Account</button>}
     </nav>
   );
 }

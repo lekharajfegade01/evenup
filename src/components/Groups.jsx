@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { balances } from '../lib/money.js';
 import { settle, unitsOf } from '../lib/units.js';
-import { TYPES, byScene, sceneFor, typeOf } from '../lib/scenes.js';
+import { TYPES, byType, sceneFor, typeOf } from '../lib/scenes.js';
 import { CURRENCIES, dayOf, defaultCurrency, money, shortDate } from '../lib/format.js';
 import { declineInvite, inviteContact } from '../lib/contacts.js';
 import { MAX_PEOPLE, tidy } from '../lib/names.js';
@@ -54,12 +54,11 @@ export default function Groups() {
       )}
       {!groups?.length && !known && <Waiting className="panel-text">Loading groups…</Waiting>}
       {groups?.length === 0 && known && (
-        <p className="panel-text">No groups yet. Make one for a trip, a flat or a dinner, then add what each person paid.</p>
+        <p className="panel-text">No groups yet. Make one for a trip, a dinner or your monthly expenses, then add what each person paid.</p>
       )}
-      {/* One kind of group needs no heading. */}
-      {byScene(sorted).map(([label, list], _, all) => (
+      {byType(sorted).map(([label, list]) => (
         <section key={label} aria-label={label}>
-          {all.length > 1 && <h2 className="list-head">{label} <small>{list.length}</small></h2>}
+          <h2 className="list-head">{label} <small>{list.length}</small></h2>
           <ul className="drawers">
             {list.map((g) => <Drawer key={g.id} group={g} />)}
           </ul>

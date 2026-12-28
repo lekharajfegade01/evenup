@@ -41,10 +41,11 @@ npm run test:rules   # checks firestore.rules in a local emulator; needs Java 25
 ## How it works
 
 - The logo is a balance with two people's coins. When the site opens, one coin crosses over and both sides become even. Tap to skip.
-- On the main page, groups are listed under their picture: Beach, Mountains, Food and so on.
+- On the main page, groups are listed under **Trips & events** or **Monthly expenses**.
 - The groups list shows when each group was started, and a new group with a name you already use gets a hint to tell them apart.
 - A couple or family can be counted as one in People: they show as one line with one balance, while each expense stays per person.
-- A new group is a trip or event, or a monthly flat; Edit group changes it. Older groups with the Home picture count as flats. A flat shows one month at a time, with your share and its monthly bills. A bill counts as paid when that month has an expense with the same name.
+- A new group is for Trips & events or Monthly expenses; Edit group changes it. Older groups with the Home picture count as monthly. A monthly group shows one month at a time, with your share and its monthly bills. A bill counts as paid when that month has an expense with the same name.
+- **?**, on the main page, explains how to use the app, with short examples.
 - **Theme** switches between the Classic looks (Day, Night, Wood, Plum) and the Modern ones (Soft dark, Soft light). Each family
   has a Custom choice where you pick the background, card and main button colours. The choice is saved on the device.
 - Without a connection the app shows what was last saved on the device. What you add then is sent once you're back online.
@@ -63,9 +64,9 @@ npm run test:rules   # checks firestore.rules in a local emulator; needs Java 25
 - An expense can have a **bill photo**. The app shrinks it on the phone and keeps it in the database, so no paid file
   storage is needed. The payment that settles the whole group deletes its bill photos, and says so before you save it.
 - Each expense has a category. The app picks one from the description, and you can change it.
-- **Analysis** shows where the money went, when, and who paid more than their share, for one group or all of them.
+- **Analysis**, on the home screen, shows where the money went, when, and who paid more than their share, for one group or all of them.
   Groups in different currencies are never added together.
-- **Full report** has one **Share or export** button: a PDF, a CSV file for Excel, or a WhatsApp summary. The PDF comes from the browser's print window, in your theme with the group's scene on top. An iPhone or iPad doesn't always open that window, so there the app writes the file itself, with its own look and no scene.
+- **Report & analysis**, inside a group, shows that group only and has one **Share or export** button: a PDF, a CSV file for Excel, or a WhatsApp summary. The PDF comes from the browser's print window, in your theme with the group's scene on top. An iPhone or iPad doesn't always open that window, so there the app writes the file itself, with its own look and no scene.
   The summary has no group link in it, because that link is also the invite.
 - **How it's worked out**, under Who pays whom, shows the sums behind it: each person's total, item by item, and the payments.
 - **Activity** lists everything that happened in a group and who did it, with old and new values. It can show only expenses, payments or group changes.

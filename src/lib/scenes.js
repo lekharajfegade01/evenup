@@ -32,8 +32,8 @@ const guessScene = (name) => PICKS.find(([, words]) => words.test(name))?.[0] ??
 export const sceneOf = ({ scene, name }) =>
   (scene === 'none' ? null : Object.hasOwn(SCENES, scene ?? '') ? scene : guessScene(name));
 
-/** A group is a trip or event, or a flat whose money is shown month by month. */
-export const TYPES = [['trip', 'Trip or event'], ['flat', 'Monthly (flat)']];
+/** A group is for a trip or event, or for monthly expenses, which are shown month by month (saved as 'flat'). */
+export const TYPES = [['trip', 'Trips & events'], ['flat', 'Monthly expenses']];
 
 /** What was chosen for the group. Groups made before there was a choice go by their picture. */
 export const typeOf = (group) => (TYPES.some(([id]) => id === group.kind) ? group.kind : sceneOf(group) === 'home' ? 'flat' : 'trip');
@@ -48,13 +48,7 @@ export function sceneFor(kind, name) {
 /** How a saved choice reads; a group without one matches its name. */
 export const sceneLabel = (scene) => SCENES[scene] ?? (scene === 'none' ? 'None' : 'Match the name');
 
-/** Groups under the heading of their scene. Both the headings and the groups under them keep the order given. */
-export function byScene(groups) {
-  const found = new Map();
-  for (const group of groups) {
-    const label = SCENES[sceneOf(group)] ?? 'Other';
-    if (!found.has(label)) found.set(label, []);
-    found.get(label).push(group);
-  }
-  return [...found];
-}
+/** The groups of each type under its heading, keeping the order given. A type with no group is left out. */
+export const byType = (groups) => TYPES
+  .map(([type, label]) => [label, groups.filter((group) => typeOf(group) === type)])
+  .filter(([, list]) => list.length > 0);

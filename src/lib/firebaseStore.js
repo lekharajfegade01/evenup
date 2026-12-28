@@ -71,7 +71,7 @@ export function createFirebaseStore(config) {
   return {
     onUser: (cb) =>
       onAuthStateChanged(auth, (u) =>
-        cb(u && { uid: u.uid, name: (u.displayName || u.email || 'Me').slice(0, 40), email: u.email })),
+        cb(u && { uid: u.uid, name: (u.displayName || u.email || 'Me').slice(0, 40), email: u.email, photo: u.photoURL })),
     signIn: () => signInWithPopup(auth, new GoogleAuthProvider()),
     signOut: () => signOut(auth),
     /** The second thing given to `onData` is false while an empty list may only mean that there's no connection. */

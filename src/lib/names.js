@@ -20,3 +20,10 @@ export const listNames = (names) => (names.length > 1 ? `${names.slice(0, -1).jo
 
 /** Everyone who paid towards an entry, for "Ravi and Asha paid". */
 export const payerNames = (e, name) => listNames(Object.keys(payersOf(e)).map((id) => name(id)));
+
+export const SPLIT = { equal: 'Split equally', exact: 'Split by amount', percent: 'Split by percent', shares: 'Split by shares' };
+
+/** "Paid by Ravi", or with what each gave when several paid. For reports, which others read, so never "you". */
+export const paidByText = (e, name, cash) => `Paid by ${e.payers
+  ? listNames(Object.entries(e.payers).map(([id, v]) => `${name(id)} (${cash(v)})`))
+  : name(e.paidBy)}`;

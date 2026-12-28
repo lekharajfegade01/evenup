@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { emojiFor } from '../lib/categories.js';
 import { shortDate } from '../lib/format.js';
 import { paidOf } from '../lib/money.js';
-import { payerNames } from '../lib/names.js';
+import { payerNames, SPLIT } from '../lib/names.js';
 import { Display, Key } from './ui.jsx';
 import Debts from './Debts.jsx';
 import History, { PaymentSide } from './History.jsx';
@@ -16,7 +16,6 @@ export default function SoftGroup({ group, view, me, name, side, withMe, cash, a
   const people = () => setOpen({ kind: 'people' });
   const add = () => setOpen({ kind: 'expense' });
   const onLog = () => setOpen({ kind: 'activity', topic: 'payment' });
-  const analyse = () => { location.hash = `#/analysis/${group.id}`; };
   const card = (e) => (
     <EntryCard key={e.id} entry={e} me={me} name={name} cash={cash} recorder={recorder}
       onEdit={() => setOpen({ kind: e.type, entry: e })} onPhoto={() => setOpen({ kind: 'photo', entry: e })} />
@@ -52,7 +51,6 @@ export default function SoftGroup({ group, view, me, name, side, withMe, cash, a
       <section className="soft-history" aria-label="History">
         {flat ? <Month {...{ group, mine, name, cash, setOpen, onLog }} rows={view.rows}>{card}</Month>
           : <History rows={view.rows} plan={view.plan} cash={cash} onLog={onLog}>{card}</History>}
-        {view.rows.some((e) => e.type === 'expense') && <Key small className="explain" onClick={analyse}>See the analysis</Key>}
       </section>
 
       <TabBar group={group} addLabel="Add expense" onAdd={add} onPeople={people}
@@ -60,8 +58,6 @@ export default function SoftGroup({ group, view, me, name, side, withMe, cash, a
     </div>
   );
 }
-
-const SPLIT = { equal: 'Split equally', exact: 'Split by amount', percent: 'Split by percent', shares: 'Split by shares' };
 
 function EntryCard({ entry: e, me, name, cash, recorder, onEdit, onPhoto }) {
   const [split, setSplit] = useState(false);

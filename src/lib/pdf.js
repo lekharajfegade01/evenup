@@ -1,8 +1,8 @@
-import { byCategory } from './analysis.js';
+import { biggestOf, byCategory, overTime } from './analysis.js';
 import { byDay } from './days.js';
 import { CATEGORIES, categoryOf } from './categories.js';
-import { dayTitle, money, shortDate, today } from './format.js';
-import { listNames } from './names.js';
+import { dayTitle, money, shortDate, today, when } from './format.js';
+import { SPLIT, listNames, paidByText } from './names.js';
 import { unitList } from './units.js';
 
 // An iPhone or iPad may not open its print screen when asked, so there the app writes the PDF file itself.
@@ -24,7 +24,9 @@ export function reportParts({ group, bal, plan, people, rows, name, together = {
   const head = (left) => ({ type: 'head', left });
   const tone = (v) => (v > 0 ? 'plus' : v < 0 ? 'minus' : undefined);
   const spent = byCategory(expenses);
-  const paidBy = (e) => (e.payers ? listNames(Object.entries(e.payers).map(([id, v]) => `${name(id)} paid ${cash(v)}`)) : `${name(e.paidBy)} paid`);
+  const times = overTime(expenses).filter((t) => t.value);
+  const most = Math.max(...times.map((t) => t.value));
+  const paid = (e) => paidByText(e, name, cash);
   return [
     { type: 'title', left: group.name, under: first ? (first === last ? shortDate(first) : `${shortDate(first)} to ${shortDate(last)}`) : '' },
     { type: 'totals', items: [['Total spent', cash(total)], ['Expenses', String(expenses.length)], ['People', String(Object.keys(people).length)]] },
@@ -42,11 +44,14 @@ export function reportParts({ group, bal, plan, people, rows, name, together = {
     ...(expenses.length ? [
       head('Where the money went'),
       ...spent.map(({ key, value }) => ({ type: 'bar', left: `${CATEGORIES[key][1]} ${CATEGORIES[key][0]}`, right: cash(value), size: value / spent[0].value })),
+      head('When'),
+      ...times.map((t) => ({ type: 'bar', left: when(t.key), right: cash(t.value), size: t.value / most })),
+      ...(expenses.length > 1 ? [head('Biggest expenses'), ...biggestOf(expenses).map((e) => row(e.desc, cash(e.amount), `${shortDate(e.date)} • ${paid(e)}`))] : []),
       head('Day by day'),
       ...byDay(expenses).flatMap((day) => [
         { type: 'day', left: dayTitle(day.date), right: cash(day.total) },
-        ...day.rows.map((e) => row(e.desc, cash(e.amount), `${CATEGORIES[categoryOf(e)][0]}, ${paidBy(e)}`,
-          `Split: ${Object.entries(e.splits).map(([id, v]) => `${name(id)} ${cash(v)}`).join(', ')}`)),
+        ...day.rows.map((e) => row(e.desc, cash(e.amount), CATEGORIES[categoryOf(e)][0], `${paid(e)} • ${SPLIT[e.mode]}`,
+          `Shares: ${Object.entries(e.splits).map(([id, v]) => `${name(id)} ${cash(v)}`).join(', ')}`)),
       ]),
     ] : []),
     ...(payments.length ? [head('Payments'), ...payments.map((e) => row(`${name(e.paidBy)} paid ${name(Object.keys(e.splits)[0])}`, cash(e.amount), shortDate(e.date)))] : []),

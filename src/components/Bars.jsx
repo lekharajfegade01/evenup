@@ -1,5 +1,5 @@
 import { CATEGORIES } from '../lib/categories.js';
-import { shortDate, today } from '../lib/format.js';
+import { when } from '../lib/format.js';
 
 const percent = (v, total) => (v / total < 0.01 ? 'under 1%' : `${Math.round((v / total) * 100)}%`);
 
@@ -29,14 +29,6 @@ export function CategoryBars({ totals, cash }) {
       note: `${percent(t.value, all)}, ${t.count} ${t.count === 1 ? 'expense' : 'expenses'}`,
     }))} />
   );
-}
-
-/** "20 Dec", "Dec" or "2026", for a key made by overTime. */
-function when(key) {
-  if (key.length === 10) return shortDate(key);
-  if (key.length === 4) return key;
-  const year = key.slice(0, 4) !== today().slice(0, 4) && { year: '2-digit' };
-  return new Date(`${key}-01T12:00`).toLocaleDateString(undefined, { month: 'short', ...year });
 }
 
 /** Spending over time as columns, with the same numbers in a list below. */

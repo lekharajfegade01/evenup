@@ -5,7 +5,8 @@ import { endSplash } from './lib/splash.js';
 import { watchForUpdate } from './lib/update.js';
 import { applyLogo, logoFiles, LOGOS, savedLogo } from './lib/logo.js';
 import { applyTheme, FAMILIES, lookOf, savedColors, savedTheme, THEMES } from './lib/theme.js';
-import { AppContext, Dialog, Key, Notice, Pictures, Waiting } from './components/ui.jsx';
+import { AppContext, Dialog, Key, Notice, Pictures, Waiting, Photo } from './components/ui.jsx';
+import HelpDialog from './components/HelpDialog.jsx';
 import { Broken } from './components/Broken.jsx';
 import Groups from './components/Groups.jsx';
 import Group from './components/Group.jsx';
@@ -45,6 +46,7 @@ export default function App() {
   const [profile, setProfile] = useState(false);
   const [theme, setTheme] = useState(savedTheme);
   const [themes, setThemes] = useState(false);
+  const [help, setHelp] = useState(false);
   const [colors, setColors] = useState(savedColors);
   const [logo, setLogo] = useState(savedLogo);
   useLayoutEffect(() => applyLogo(logo), [logo]);
@@ -120,8 +122,9 @@ export default function App() {
     <AppContext.Provider value={{ store, user, notice, say, fail, soft, dark, openProfile: isDemo ? null : () => setProfile(true) }}>
       <header className="topbar">
         <a href="#/" className="nameplate"><img src={logoFiles(logo).icon} alt="" width="26" height="26" />EvenUp</a>
+        {!route.page && <Key small className="help-key" aria-label="Help" onClick={() => setHelp(true)}>?</Key>}
         <Key small onClick={() => setThemes(true)}>Theme</Key>
-        {user && !isDemo && <Key small className="profile-key" onClick={() => setProfile(true)}>Profile</Key>}
+        {user && !isDemo && <Key small className="profile-key" onClick={() => setProfile(true)}><Photo src={user.photo} />Profile</Key>}
       </header>
       <div role="status">
         {!online && user && !isDemo && (
@@ -133,6 +136,7 @@ export default function App() {
       </div>
       <main>{screen}</main>
       {store && (user === null || (user && !route.page)) && <footer className="credit">Made by Lekharaj Fegade</footer>}
+      {help && <HelpDialog onClose={() => setHelp(false)} />}
       {themes && (
         <Dialog title="Theme" onClose={() => setThemes(false)}>
           {FAMILIES.map(([family, isSoft]) => (
@@ -164,6 +168,7 @@ export default function App() {
       )}
       {profile && user && (
         <Dialog title="Profile" onClose={() => setProfile(false)}>
+          <Photo src={user.photo} className="large" />
           <dl className="profile">
             <div><dt>Name</dt><dd>{user.name}</dd></div>
             <div><dt>Email</dt><dd>{user.email}</dd></div>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { balances, splitEqual } from './money.js';
-import { joinUnit, settle, splitUnit } from './units.js';
+import { joinUnit, settle, splitUnit, oddShares } from './units.js';
 
 const four = ['me', 'wife', 'friend', 'other'];
 const bill = (paidBy, amount) => ({ type: 'expense', paidBy, amount, splits: splitEqual(amount, four) });
@@ -42,4 +42,14 @@ describe('settling together', () => {
     expect(joinUnit({ a: 'u', b: 'u' }, ['b', 'c'], 'v')).toEqual({ b: 'v', c: 'v' });
     expect(splitUnit({ a: 'u', b: 'u', c: 'v', d: 'v' }, ['a', 'b'])).toEqual({ c: 'v', d: 'v' });
   });
+});
+
+it('points out shares that look like a mistake', () => {
+  const units = { a: 'u', b: 'u' };
+  expect(oddShares({ a: 200, b: 100, c: 100 }, units)).toEqual({ couple: ['a', 'b'] });
+  expect(oddShares({ a: 200, c: 100 }, units)).toEqual({}); // listed as one name
+  expect(oddShares({ a: 100, b: 100, c: 100 }, units)).toEqual({ same: true });
+  expect(oddShares({ a: 300, b: 300 })).toEqual({ same: true });
+  expect(oddShares({ a: 200, b: 100 })).toEqual({});
+  expect(oddShares({ a: 100 })).toEqual({});
 });

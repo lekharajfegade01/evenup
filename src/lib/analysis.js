@@ -32,6 +32,8 @@ export function totalsBy(expenses, keyOf, valueOf) {
   return [...totals].map(([key, t]) => ({ key, ...t })).sort((a, b) => b.value - a.value);
 }
 
+export const biggestOf = (expenses) => [...expenses].sort((a, b) => b.amount - a.amount || b.date.localeCompare(a.date)).slice(0, 5);
+
 export const byCategory = (expenses, valueOf = (e) => e.amount) => totalsBy(expenses, categoryOf, valueOf);
 
 const nextDay = (day) => new Date(Date.parse(`${day}T12:00Z`) + 86400000).toISOString().slice(0, 10);

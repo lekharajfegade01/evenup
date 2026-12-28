@@ -54,3 +54,18 @@ export function joinUnit(units = {}, ids, unit) {
 }
 
 export const splitUnit = (units = {}, ids) => Object.fromEntries(Object.entries(units).filter(([id]) => !ids.includes(id)));
+
+/**
+ * Shares that look like a mistake. `shares` is member id -> what was given them, only for those given something.
+ *  couple: the ids of a couple who are each listed, yet one of them has more than 1, so may be counted twice
+ *  same: everyone has the same number, which splits no differently from "Equally"
+ * `one` is what a single share is stored as.
+ */
+export function oddShares(shares, units = {}, one = 100) {
+  const listed = {};
+  for (const id of Object.keys(shares)) if (units[id]) (listed[units[id]] ??= []).push(id);
+  const couple = Object.values(listed).find((ids) => ids.length > 1 && ids.some((id) => shares[id] > one));
+  if (couple) return { couple };
+  const values = Object.values(shares);
+  return values.length > 1 && values.every((v) => v === values[0]) ? { same: true } : {};
+}

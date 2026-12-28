@@ -1,7 +1,7 @@
 import { CATEGORIES, categoryOf } from './categories.js';
 import { money, shortDate } from './format.js';
 import { paidOf, payersOf } from './money.js';
-import { listNames, payerNames } from './names.js';
+import { SPLIT, listNames, payerNames } from './names.js';
 import { unitList } from './units.js';
 
 const paidWho = (e, name) => `${name(e.paidBy)} paid ${name(Object.keys(e.splits)[0])}`;
@@ -39,12 +39,12 @@ const number = (cents) => ({ toString: () => plain(cents) });
 export function toCsv({ group, bal, people, rows, name }) {
   const ids = Object.keys(people);
   const table = [
-    ['Date', 'Type', 'What for', 'Category', 'Paid by', `Amount (${group.currency})`, ...ids.map((id) => `${name(id)}: share`)],
+    ['Date', 'Type', 'What for', 'Category', 'Paid by', 'How split', `Amount (${group.currency})`, ...ids.map((id) => `${name(id)}: share`)],
     ...[...rows].reverse().map((e) => (e.type === 'payment'
-      ? [e.date, 'Payment', paidWho(e, name), '', name(e.paidBy), number(e.amount)]
+      ? [e.date, 'Payment', paidWho(e, name), '', name(e.paidBy), '', number(e.amount)]
       : [e.date, 'Expense', e.desc, CATEGORIES[categoryOf(e)][0],
         e.payers ? Object.keys(payersOf(e)).map((id) => `${name(id)} ${plain(paidOf(e, id))}`).join(', ') : payerNames(e, name),
-        number(e.amount), ...ids.map((id) => number(e.splits[id] ?? 0))])),
+        SPLIT[e.mode], number(e.amount), ...ids.map((id) => number(e.splits[id] ?? 0))])),
     [],
     ['Person', 'Paid', 'Share', 'Paid back', 'Received', 'Gets (+) or owes (-)'],
     ...ids.map((id) => [name(id), ...['paid', 'share', 'sent', 'received'].map((k) => number(people[id][k])), number(bal[id])]),

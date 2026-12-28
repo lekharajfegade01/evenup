@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { sceneLabel, sceneOf } from './scenes.js';
+import { byScene, sceneLabel, sceneOf } from './scenes.js';
 
 it('guesses a scene from the group name', () => {
   const guess = (name) => sceneOf({ name });
@@ -29,4 +29,11 @@ it('lets a choice win over the guess', () => {
 
 it('names each choice', () => {
   expect(['beach', 'none', 'auto', undefined].map(sceneLabel)).toEqual(['Beach', 'None', 'Match the name', 'Match the name']);
+});
+
+it('puts groups under their scene, keeping their order', () => {
+  const groups = [{ name: 'Goa' }, { name: 'Ravi and Asha' }, { name: 'Goa food trip', scene: 'food' }, { name: 'Krabi' }];
+  expect(byScene(groups).map(([label, list]) => [label, list.map((g) => g.name)])).toEqual([
+    ['Beach', ['Goa', 'Krabi']], ['Other', ['Ravi and Asha']], ['Food', ['Goa food trip']],
+  ]);
 });

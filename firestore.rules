@@ -12,7 +12,9 @@ service cloud.firestore {
           && g.memberUids is list
           && (!('scene' in g) || (g.scene is string && g.scene.size() <= 20))
           // Who settles together: member id -> unit id.
-          && (!('units' in g) || (g.units is map && g.units.size() <= 50));
+          && (!('units' in g) || (g.units is map && g.units.size() <= 50))
+          // A flat's monthly bills: bill id -> name and amount. The app checks what is inside.
+          && (!('bills' in g) || (g.bills is map && g.bills.size() <= 20));
       }
 
       function isRemoved() { return uid() in resource.data.get('removedUids', []); }
@@ -75,7 +77,7 @@ service cloud.firestore {
 
       function isMemberEdit() {
         return uid() in resource.data.memberUids
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'scene', 'members', 'units'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'scene', 'members', 'units', 'bills'])
           && (changed().size() == 0 || isOnePersonEdit());
       }
 
@@ -213,7 +215,7 @@ service cloud.firestore {
         function validLine(l) {
           return l.keys().hasOnly(['kind', 'by', 'at', 'mid', 'eid', 'name', 'names', 'was', 'entry'])
             && l.kind in ['created', 'renamed', 'scene', 'person-added', 'person-renamed', 'joined', 'left', 'removed', 'restored',
-                          'added', 'edited', 'deleted', 'photos', 'units']
+                          'added', 'edited', 'deleted', 'photos', 'units', 'bills']
             && l.by == uid()
             && l.at is int
             && (!('name' in l) || (l.name is string && l.name.size() <= 60))

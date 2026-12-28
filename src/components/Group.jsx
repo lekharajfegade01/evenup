@@ -19,6 +19,9 @@ import SoftGroup from './SoftGroup.jsx';
 import Report from './Report.jsx';
 import SplitChart from './SplitChart.jsx';
 import Scene from './Scene.jsx';
+import Month from './Month.jsx';
+import BillsDialog from './BillsDialog.jsx';
+import { sceneOf } from '../lib/scenes.js';
 
 export default function Group({ gid, report }) {
   const { store, user, fail, soft } = useApp();
@@ -77,7 +80,8 @@ export default function Group({ gid, report }) {
   const entry = open?.entry && (entries.find((e) => e.id === open.entry.id) ?? open.entry);
   const dialogs = (
     <>
-      {open?.kind === 'expense' && <ExpenseDialog {...shared} entry={entry} onAdded={onAdded} />}
+      {open?.kind === 'expense' && <ExpenseDialog {...shared} entry={entry} preset={open.preset} onAdded={onAdded} />}
+      {open?.kind === 'bills' && <BillsDialog group={group} cash={cash} onClose={shared.onClose} />}
       {open?.kind === 'payment' && <PaymentDialog {...shared} entries={entries} entry={entry} onAdded={onAdded} preset={open.preset ?? view.plan.find((p) => withMe(p.from) || withMe(p.to))} />}
       {open?.kind === 'photo' && <PhotoDialog gid={gid} entry={entry} onClose={shared.onClose} />}
       {open?.kind === 'people' && <PeopleDialog {...shared} entries={entries} together={view.together} net={view.net} />}
@@ -88,10 +92,17 @@ export default function Group({ gid, report }) {
     </>
   );
 
+  const flat = sceneOf(group) === 'home'; // shown a month at a time
+  const row = (e) => (
+    <Row key={e.id} entry={e} me={me} name={name} cash={cash} recorder={recorder}
+      onOpen={() => setOpen({ kind: e.type, entry: e })} />
+  );
+  const onLog = () => setOpen({ kind: 'activity', topic: 'payment' });
+
   if (soft) {
     return (
       <>
-        <SoftGroup {...{ group, view, me, name, side, withMe, cash, alone, recorder, setOpen }} />
+        <SoftGroup {...{ group, view, me, name, side, withMe, cash, alone, recorder, flat, setOpen }} />
         {dialogs}
       </>
     );
@@ -119,7 +130,7 @@ export default function Group({ gid, report }) {
           onPay={(preset) => setOpen({ kind: 'payment', preset })}
           onExplain={view.rows.length ? () => setOpen({ kind: 'workings' }) : null} />
 
-        {view.rows.some((e) => e.type === 'expense') && (
+        {!flat && view.rows.some((e) => e.type === 'expense') && (
           <>
             <h2 className="engraved small">Split chart</h2>
             <SplitChart people={view.people} name={name} cash={cash} />
@@ -131,17 +142,16 @@ export default function Group({ gid, report }) {
         <div className="printer-slot" aria-hidden="true" />
         <div className="receipt">
           <h2>{group.name}</h2>
-          <History rows={view.rows} plan={view.plan} cash={cash} onLog={() => setOpen({ kind: 'activity', topic: 'payment' })}>
-            {(e) => (
-              <Row key={e.id} entry={e} me={me} name={name} cash={cash} recorder={recorder}
-                onOpen={() => setOpen({ kind: e.type, entry: e })} />
-            )}
-          </History>
-          {view.rows.length > 0 && (
-            <p className="receipt-total">
-              <span>Total spent</span>
-              <span>{cash(view.rows.reduce((t, e) => t + (e.type === 'expense' ? e.amount : 0), 0))}</span>
-            </p>
+          {flat ? <Month {...{ group, me, name, cash, setOpen, onLog }} rows={view.rows}>{row}</Month> : (
+            <>
+              <History rows={view.rows} plan={view.plan} cash={cash} onLog={onLog}>{row}</History>
+              {view.rows.length > 0 && (
+                <p className="receipt-total">
+                  <span>Total spent</span>
+                  <span>{cash(view.rows.reduce((t, e) => t + (e.type === 'expense' ? e.amount : 0), 0))}</span>
+                </p>
+              )}
+            </>
           )}
         </div>
       </section>

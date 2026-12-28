@@ -91,7 +91,7 @@ const KINDS = { // picture, and whether something is new, changed or gone
   created: ['🎉', 'new'], renamed: ['🏷️', 'edit'], scene: ['🖼️', 'edit'],
   'person-added': ['👤', 'new'], 'person-renamed': ['👤', 'edit'], joined: ['👋', 'new'], restored: ['👤', 'new'],
   removed: ['👤', 'gone'], left: ['🚪', 'gone'], photos: ['📷', 'gone'],
-  units: ['🤝', 'edit'], added: [null, 'new'], edited: [null, 'edit'], deleted: [null, 'gone'],
+  units: ['🤝', 'edit'], bills: ['🧾', 'edit'], added: [null, 'new'], edited: [null, 'edit'], deleted: [null, 'gone'],
 };
 
 /** What a line is about ('expense', 'payment' or 'group'), with a picture and a tone for it. */
@@ -123,6 +123,7 @@ export function describe(l, words) {
       title: `${by} changed who settles together`,
       details: l.names.length ? l.names : ['Everyone settles on their own'],
     };
+    case 'bills': return { title: `${by} changed the monthly bills`, details: l.names.length ? l.names : ['No monthly bills now'] };
     case 'joined': return { title: `${by} joined the group`, details: [] };
     case 'removed': return { title: `${by} removed ${l.name}`, details: [] };
     case 'left': return { title: `${by} left the group`, details: l.names ? [`${l.names[0]} is in charge of the group now`] : [] };

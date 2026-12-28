@@ -72,6 +72,14 @@ ok('a member sets and changes who settles together',
 no('an outsider cannot set who settles together', () => updateDoc(group('out'), { units: { a: 'u' } }));
 no('who settles together must be a map', () => updateDoc(group('mem'), { units: 'all' }));
 
+// A flat's monthly bills
+ok('a member sets the monthly bills',
+  () => updateDoc(group('mem'), { bills: { r: { name: 'Rent', amount: 100 } } }),
+  () => setDoc(doc(as('mem'), 'groups/g/log/m'), { kind: 'bills', names: ['Rent 1.00'], by: 'mem', at: 1 }));
+no('an outsider cannot set the monthly bills', () => updateDoc(group('out'), { bills: {} }));
+no('monthly bills must be a map', () => updateDoc(group('mem'), { bills: 'rent' }));
+no('monthly bills stop at 20', () => updateDoc(group('mem'), { bills: Object.fromEntries(Array.from({ length: 21 }, (_, i) => [`b${i}`, {}])) }));
+
 // People: what must be refused
 for (const who of ['mem', 'own']) {
   no(`${who} cannot take over a name`, () => updateDoc(group(who), { 'members.c.uid': who }));

@@ -34,3 +34,14 @@ export const sceneOf = ({ scene, name }) =>
 
 /** How a saved choice reads; a group without one matches its name. */
 export const sceneLabel = (scene) => SCENES[scene] ?? (scene === 'none' ? 'None' : 'Match the name');
+
+/** Groups under the heading of their scene. Both the headings and the groups under them keep the order given. */
+export function byScene(groups) {
+  const found = new Map();
+  for (const group of groups) {
+    const label = SCENES[sceneOf(group)] ?? 'Other';
+    if (!found.has(label)) found.set(label, []);
+    found.get(label).push(group);
+  }
+  return [...found];
+}

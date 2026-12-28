@@ -9,12 +9,19 @@ import History, { PaymentSide } from './History.jsx';
 import Scene from './Scene.jsx';
 import SplitChart from './SplitChart.jsx';
 import TabBar, { Icon } from './TabBar.jsx';
+import Month from './Month.jsx';
 
 /** The group screen in the soft themes: a balance card, expense cards and a bottom bar. */
-export default function SoftGroup({ group, view, me, name, side, withMe, cash, alone, recorder, setOpen }) {
+export default function SoftGroup({ group, view, me, name, side, withMe, cash, alone, recorder, flat, setOpen }) {
   const count = Object.values(group.members).filter((m) => !m.removed).length;
   const people = () => setOpen({ kind: 'people' });
   const add = () => setOpen({ kind: 'expense' });
+  const onLog = () => setOpen({ kind: 'activity', topic: 'payment' });
+  const analyse = () => { location.hash = `#/analysis/${group.id}`; };
+  const card = (e) => (
+    <EntryCard key={e.id} entry={e} me={me} name={name} cash={cash} recorder={recorder}
+      onEdit={() => setOpen({ kind: e.type, entry: e })} onPhoto={() => setOpen({ kind: 'photo', entry: e })} />
+  );
   return (
     <div className="soft-desk">
       <Scene group={group} />
@@ -44,19 +51,16 @@ export default function SoftGroup({ group, view, me, name, side, withMe, cash, a
       </section>
 
       <section className="soft-history" aria-label="History">
-        <History rows={view.rows} plan={view.plan} cash={cash} onLog={() => setOpen({ kind: 'activity', topic: 'payment' })}>
-          {(e) => (
-            <EntryCard key={e.id} entry={e} me={me} name={name} cash={cash} recorder={recorder}
-              onEdit={() => setOpen({ kind: e.type, entry: e })} onPhoto={() => setOpen({ kind: 'photo', entry: e })} />
-          )}
-        </History>
+        {flat ? <Month {...{ group, me, name, cash, setOpen, onLog }} rows={view.rows}>{card}</Month>
+          : <History rows={view.rows} plan={view.plan} cash={cash} onLog={onLog}>{card}</History>}
+        {flat && view.rows.some((e) => e.type === 'expense') && <Key small className="explain" onClick={analyse}>See the analysis</Key>}
       </section>
 
-      {view.rows.some((e) => e.type === 'expense') && (
+      {!flat && view.rows.some((e) => e.type === 'expense') && (
         <section className="soft-chart">
           <h2>Split chart</h2>
           <SplitChart people={view.people} name={name} cash={cash} />
-          <Key small className="explain" onClick={() => { location.hash = `#/analysis/${group.id}`; }}>See the analysis</Key>
+          <Key small className="explain" onClick={analyse}>See the analysis</Key>
         </section>
       )}
 

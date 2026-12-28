@@ -29,25 +29,27 @@ function assign(mode, typed, ids, amount, cash) {
   return { given, parts: mode === 'exact' ? given : splitParts(amount, given), hint: 'Adds up.' };
 }
 
-export default function ExpenseDialog({ group, me, name, entry, onAdded, onClose }) {
+export default function ExpenseDialog({ group, me, name, entry, preset, onAdded, onClose }) {
+  // A new expense can start out filled in, as a monthly bill does from the last time it was paid.
+  const from = entry ?? preset?.from;
   const { store, user, fail } = useApp();
   // Leave out removed people, unless they are already on this entry.
   const onEntry = entry ? [entry.paidBy, ...Object.keys(entry.payers ?? {}), ...Object.keys(entry.splits)] : [];
   const ids = [...new Set([...Object.keys(group.members).filter((id) => !group.members[id].removed), ...onEntry])];
-  const [desc, setDesc] = useState(entry?.desc ?? '');
-  const [amountText, setAmountText] = useState(entry ? toInput(entry.amount) : '');
-  const [picked, setPicked] = useState(entry?.category); // until then, the category follows the description
-  const [paidBy, setPaidBy] = useState(entry?.payers ? SEVERAL : entry?.paidBy ?? me);
-  const [payerMode, setPayerMode] = useState(entry?.payersPct ? 'percent' : 'exact');
-  const [paid, setPaid] = useState(() => ({ exact: inputs(entry?.payers), percent: inputs(entry?.payersPct) }));
+  const [desc, setDesc] = useState(entry?.desc ?? preset?.desc ?? '');
+  const [amountText, setAmountText] = useState(() => { const v = entry?.amount ?? preset?.amount; return v ? toInput(v) : ''; });
+  const [picked, setPicked] = useState(from?.category); // until then, the category follows the description
+  const [paidBy, setPaidBy] = useState(from?.payers ? SEVERAL : from?.paidBy ?? me);
+  const [payerMode, setPayerMode] = useState(from?.payersPct ? 'percent' : 'exact');
+  const [paid, setPaid] = useState(() => ({ exact: inputs(from?.payers), percent: inputs(from?.payersPct) }));
   const [photo, setPhoto] = useState(undefined); // undefined: as it was, null: taken out
-  const [date, setDate] = useState(entry?.date ?? today());
-  const [mode, setMode] = useState(entry?.mode ?? 'equal');
-  const [included, setIncluded] = useState(() => new Set(entry?.mode === 'equal' ? Object.keys(entry.splits) : ids));
+  const [date, setDate] = useState(entry?.date ?? preset?.date ?? today());
+  const [mode, setMode] = useState(from?.mode ?? 'equal');
+  const [included, setIncluded] = useState(() => new Set(from?.mode === 'equal' ? Object.keys(from.splits) : ids));
   const [typed, setTyped] = useState(() => ({
-    exact: entry?.mode === 'exact' ? inputs(entry.splits) : {},
-    percent: inputs(entry?.pct),
-    shares: entry?.shares ? inputs(entry.shares) : Object.fromEntries(ids.map((id) => [id, '1'])),
+    exact: from?.mode === 'exact' ? inputs(from.splits) : {},
+    percent: inputs(from?.pct),
+    shares: from?.shares ? inputs(from.shares) : Object.fromEntries(ids.map((id) => [id, '1'])),
   }));
 
   const amount = parseAmount(amountText);

@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { balances } from '../lib/money.js';
 import { settle, unitsOf } from '../lib/units.js';
-import { CURRENCIES, defaultCurrency, money } from '../lib/format.js';
+import { byScene } from '../lib/scenes.js';
+import { CURRENCIES, dayOf, defaultCurrency, money, shortDate } from '../lib/format.js';
 import { declineInvite, inviteContact } from '../lib/contacts.js';
-import { MAX_PEOPLE } from '../lib/names.js';
+import { MAX_PEOPLE, tidy } from '../lib/names.js';
 import { isDemo, newId } from '../lib/store.js';
 import { Dialog, Field, Key, Screws, Waiting, useApp } from './ui.jsx';
 import TabBar from './TabBar.jsx';
@@ -55,12 +56,18 @@ export default function Groups() {
       {groups?.length === 0 && known && (
         <p className="panel-text">No groups yet. Make one for a trip, a flat or a dinner, then add what each person paid.</p>
       )}
-      <ul className="drawers">
-        {sorted.map((g) => <Drawer key={g.id} group={g} />)}
-      </ul>
+      {/* One kind of group needs no heading. */}
+      {byScene(sorted).map(([label, list], _, all) => (
+        <section key={label} aria-label={label}>
+          {all.length > 1 && <h2 className="list-head">{label} <small>{list.length}</small></h2>}
+          <ul className="drawers">
+            {list.map((g) => <Drawer key={g.id} group={g} />)}
+          </ul>
+        </section>
+      ))}
       {soft && <TabBar addLabel="New group" onAdd={() => setCreating(true)} onContacts={() => setListing(true)} />}
       {listing && <ContactsDialog contacts={contacts} onClose={() => setListing(false)} />}
-      {creating && <NewGroup contacts={contacts} ready={ready} onClose={() => setCreating(false)} />}
+      {creating && <NewGroup contacts={contacts} ready={ready} names={sorted.map((g) => g.name)} onClose={() => setCreating(false)} />}
     </section>
   );
 }
@@ -79,7 +86,7 @@ function Drawer({ group }) {
       <a className="drawer" href={`#/g/${group.id}`}>
         <span className="card">
           <strong>{group.name}</strong>
-          <small>{count} {count === 1 ? 'person' : 'people'}</small>
+          <small>{count} {count === 1 ? 'person' : 'people'}{group.createdAt > 0 && ` · since ${shortDate(dayOf(group.createdAt))}`}</small>
         </span>
         <span className="pull" aria-hidden="true" />
         <span className={`tag ${mine > 0 ? 'plus' : mine < 0 ? 'minus' : ''}`}>
@@ -93,12 +100,14 @@ function Drawer({ group }) {
 }
 
 /** Waits for the contacts to load, or people added here a moment ago would be left out of the group. */
-function NewGroup({ contacts, ready, onClose }) {
+function NewGroup({ contacts, ready, names, onClose }) {
   const { store, user, fail } = useApp();
   const [name, setName] = useState('');
   const [currency, setCurrency] = useState(defaultCurrency);
   const [picked, setPicked] = useState([]);
   const [listing, setListing] = useState(false);
+
+  const taken = names.some((n) => tidy(n) === tidy(name));
 
   const create = (e) => {
     e.preventDefault();
@@ -127,6 +136,7 @@ function NewGroup({ contacts, ready, onClose }) {
           <Field label="Group name">
             <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} required pattern=".*\S.*" placeholder="Goa trip" autoFocus />
           </Field>
+          {taken && <p className="hint note">You already have a group with this name. Add a month or who it's with, such as "Goa family", to tell them apart.</p>}
           <fieldset className="picks">
             <legend>Who's in it</legend>
             {contacts.length > 0 && (

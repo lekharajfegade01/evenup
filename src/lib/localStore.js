@@ -58,6 +58,8 @@ export function createLocalStore() {
       }),
     setUnits: async (gid, units, names) =>
       save(gid, { kind: 'units', names }, (db) => (db.groups[gid].units = units)),
+    setBills: async (gid, bills, names) =>
+      save(gid, { kind: 'bills', names }, (db) => (db.groups[gid].bills = bills)),
     renameGroup: async (gid, name, was) =>
       save(gid, { kind: 'renamed', name, was }, (db) => (db.groups[gid].name = name)),
     setScene: async (gid, scene, was) =>

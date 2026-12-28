@@ -41,6 +41,9 @@ npm run test:rules   # checks firestore.rules in a local emulator; needs Java 25
 ## How it works
 
 - The logo is a balance with two people's coins. When the site opens, one coin crosses over and both sides become even. Tap to skip.
+- On the main page, groups are listed under their picture: Beach, Mountains, Food and so on.
+- The groups list shows when each group was started, and a new group with a name you already use gets a hint to tell them apart.
+- A group with the Home picture is a flat: it shows one month at a time, with your share and its monthly bills. A bill counts as paid when that month has an expense with the same name.
 - **Theme** switches between the Classic looks (Day, Night, Wood, Plum) and the Modern ones (Soft dark, Soft light). Each family
   has a Custom choice where you pick the background, card and main button colours. The choice is saved on the device.
 - Without a connection the app shows what was last saved on the device. What you add then is sent once you're back online.

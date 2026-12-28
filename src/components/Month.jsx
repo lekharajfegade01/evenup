@@ -51,7 +51,7 @@ export default function Month({ group, rows, mine, name, cash, setOpen, onLog, c
         <div><dt>{mine.length > 1 ? 'Your side’s share' : 'Your share'}</dt><dd>{cash(view.share)}</dd></div>
       </dl>
 
-      <h3>Monthly bills</h3>
+      <h3>Recurring bills</h3>
       {view.bills.length ? (
         <ul className="bills">
           {view.bills.map((bill) => (

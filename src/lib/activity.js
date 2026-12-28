@@ -123,7 +123,7 @@ export function describe(l, words) {
       title: `${by} changed who settles together`,
       details: l.names.length ? l.names : ['Everyone settles on their own'],
     };
-    case 'bills': return { title: `${by} changed the monthly bills`, details: l.names.length ? l.names : ['No monthly bills now'] };
+    case 'bills': return { title: `${by} changed the recurring bills`, details: l.names.length ? l.names : ['No recurring bills now'] };
     case 'type': {
       const label = (id) => TYPES.find(([t]) => t === id)?.[1] ?? id;
       return { title: `${by} changed what the group is for`, details: [{ was: label(l.was), now: label(l.name) }] };

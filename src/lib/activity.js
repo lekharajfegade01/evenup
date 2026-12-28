@@ -91,7 +91,7 @@ const KINDS = { // picture, and whether something is new, changed or gone
   created: ['🎉', 'new'], renamed: ['🏷️', 'edit'], scene: ['🖼️', 'edit'],
   'person-added': ['👤', 'new'], 'person-renamed': ['👤', 'edit'], joined: ['👋', 'new'], restored: ['👤', 'new'],
   removed: ['👤', 'gone'], left: ['🚪', 'gone'], photos: ['📷', 'gone'],
-  added: [null, 'new'], edited: [null, 'edit'], deleted: [null, 'gone'],
+  units: ['🤝', 'edit'], added: [null, 'new'], edited: [null, 'edit'], deleted: [null, 'gone'],
 };
 
 /** What a line is about ('expense', 'payment' or 'group'), with a picture and a tone for it. */
@@ -118,6 +118,10 @@ export function describe(l, words) {
     case 'person-renamed': return {
       title: idOf(l.by) === l.mid ? `${by} changed their name` : `${by} renamed a person`,
       details: [{ was: l.was, now: l.name }],
+    };
+    case 'units': return {
+      title: `${by} changed who settles together`,
+      details: l.names.length ? l.names : ['Everyone settles on their own'],
     };
     case 'joined': return { title: `${by} joined the group`, details: [] };
     case 'removed': return { title: `${by} removed ${l.name}`, details: [] };

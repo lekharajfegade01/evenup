@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { balances, paidOf, personTotals, settlePlan } from '../lib/money.js';
+import { balances, paidOf, personTotals } from '../lib/money.js';
+import { settle, unitsOf } from '../lib/units.js';
 import { money, shortDate } from '../lib/format.js';
-import { asYou, payerNames } from '../lib/names.js';
+import { asYou, listNames, payerNames } from '../lib/names.js';
 import { Display, Key, Screws, Waiting, useApp } from './ui.jsx';
 import { Missing } from './Join.jsx';
 import { PhotoDialog } from './BillPhoto.jsx';
@@ -41,7 +42,7 @@ export default function Group({ gid, report }) {
     const bal = balances(Object.keys(group.members).filter((id) => !group.members[id].removed), entries);
     return {
       bal,
-      plan: settlePlan(bal),
+      ...settle(bal, unitsOf(group)), // plan, together, net
       people: personTotals(Object.keys(bal), entries),
       rows: [...entries].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt),
     };
@@ -67,6 +68,9 @@ export default function Group({ gid, report }) {
   const shared = { group, me, name, bal: view.bal, onClose: () => setOpen(null) };
   const onAdded = (what) => setCoins({ ...what, at: Date.now() });
   const cash = (v) => money(v, group.currency);
+  // Someone who settles with others is shown under all their names.
+  const side = (id) => (view.together[id] ? listNames(view.together[id].map(name)) : name(id));
+  const withMe = (id) => id === me || Boolean(view.together[id]?.includes(me));
   const alone = Object.keys(view.bal).length < 2;
 
   // The newest copy, in case someone else changed it while the dialog is open.
@@ -74,11 +78,11 @@ export default function Group({ gid, report }) {
   const dialogs = (
     <>
       {open?.kind === 'expense' && <ExpenseDialog {...shared} entry={entry} onAdded={onAdded} />}
-      {open?.kind === 'payment' && <PaymentDialog {...shared} entries={entries} entry={entry} onAdded={onAdded} preset={open.preset ?? view.plan.find((p) => p.from === me || p.to === me)} />}
+      {open?.kind === 'payment' && <PaymentDialog {...shared} entries={entries} entry={entry} onAdded={onAdded} preset={open.preset ?? view.plan.find((p) => withMe(p.from) || withMe(p.to))} />}
       {open?.kind === 'photo' && <PhotoDialog gid={gid} entry={entry} onClose={shared.onClose} />}
-      {open?.kind === 'people' && <PeopleDialog {...shared} entries={entries} />}
-      {open?.kind === 'group' && <GroupDialog {...shared} />}
-      {open?.kind === 'workings' && <WorkingsDialog {...{ view, name, cash }} onClose={shared.onClose} />}
+      {open?.kind === 'people' && <PeopleDialog {...shared} entries={entries} together={view.together} net={view.net} />}
+      {open?.kind === 'group' && <GroupDialog {...shared} bal={view.net} />}
+      {open?.kind === 'workings' && <WorkingsDialog {...{ view, name, side, cash }} onClose={shared.onClose} />}
       {open?.kind === 'activity' && <ActivityDialog group={group} entries={entries} cash={cash} topic={open.topic} onClose={shared.onClose} />}
       <div className="coins-area" role="status">{coins && <Coins key={coins.at} {...coins} currency={group.currency} onEnd={() => setCoins(null)} />}</div>
     </>
@@ -87,7 +91,7 @@ export default function Group({ gid, report }) {
   if (soft) {
     return (
       <>
-        <SoftGroup {...{ group, view, me, name, cash, alone, recorder, setOpen }} />
+        <SoftGroup {...{ group, view, me, name, side, withMe, cash, alone, recorder, setOpen }} />
         {dialogs}
       </>
     );
@@ -99,7 +103,7 @@ export default function Group({ gid, report }) {
       <section className="machine till">
         <Screws />
         <h1 className="engraved">{group.name}</h1>
-        <Display cents={view.bal[me] ?? 0} currency={group.currency} />
+        <Display cents={view.net[me] ?? 0} currency={group.currency} />
         <div className="keypad">
           <Key primary className="big" onClick={() => setOpen({ kind: 'expense' })}>Add expense</Key>
           <Key onClick={() => setOpen({ kind: 'payment' })} disabled={alone}>Settle up</Key>
@@ -111,7 +115,7 @@ export default function Group({ gid, report }) {
         </div>
 
         <h2 className="engraved small">Who pays whom</h2>
-        <Debts group={group} plan={view.plan} me={me} name={name} cash={cash} alone={alone}
+        <Debts group={group} plan={view.plan} together={view.together} withMe={withMe} name={side} cash={cash} alone={alone}
           onPay={(preset) => setOpen({ kind: 'payment', preset })}
           onExplain={view.rows.length ? () => setOpen({ kind: 'workings' }) : null} />
 

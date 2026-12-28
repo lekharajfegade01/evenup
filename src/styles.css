@@ -177,7 +177,7 @@ body {
 }
 .key:disabled { cursor: not-allowed; }
 .key:disabled > span { filter: saturate(0.4) brightness(0.72); }
-.key.primary { --hi: var(--amber-hi); --face: var(--amber); --side: var(--amber-side); --ink: #2a1e00; }
+.key.primary { --hi: var(--amber-hi); --face: var(--amber); --side: var(--amber-side); --ink: var(--primary-ink, #2a1e00); }
 .key.danger { --hi: #d4543c; --face: #b33a24; --side: #651a0d; --ink: #fff; }
 .key.danger > span { text-shadow: 0 -1px 0 rgb(0 0 0 / 0.35); }
 .key.whatsapp { --hi: #5fe08f; --face: #2fc468; --side: #12703a; --ink: #04260f; }
@@ -502,6 +502,11 @@ body {
 .pictures input:checked + .picture { box-shadow: 0 0 0 3px var(--well), 0 0 0 6px var(--amber-hi); }
 .pictures input:checked ~ span:last-child { font-weight: 600; text-decoration: underline; text-decoration-color: var(--amber-hi); text-decoration-thickness: 2px; text-underline-offset: 3px; }
 .pictures input:focus-visible + .picture { outline: 3px solid var(--panel-ink); outline-offset: 7px; }
+.colors { display: flex; flex-wrap: wrap; gap: 14px; border: 0; margin: 12px 0; padding: 0; min-width: 0; }
+.colors legend { padding: 0; margin-bottom: 8px; font-weight: 600; }
+.colors label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.colors input { width: 48px; height: 36px; padding: 2px; border: 0; border-radius: 8px; background: var(--well); cursor: pointer; }
+.colors p { flex-basis: 100%; }
 .look { display: block; height: 100%; padding: 9px 14px 0; }
 .look i { display: block; }
 .look > i { height: 100%; padding: 12px 10px; border-radius: 7px 7px 0 0; box-shadow: 0 0 5px rgb(0 0 0 / 0.35); }

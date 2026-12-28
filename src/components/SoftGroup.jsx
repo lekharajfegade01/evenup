@@ -11,7 +11,7 @@ import SplitChart from './SplitChart.jsx';
 import TabBar, { Icon } from './TabBar.jsx';
 
 /** The group screen in the soft themes: a balance card, expense cards and a bottom bar. */
-export default function SoftGroup({ group, view, me, name, cash, alone, recorder, setOpen }) {
+export default function SoftGroup({ group, view, me, name, side, withMe, cash, alone, recorder, setOpen }) {
   const count = Object.values(group.members).filter((m) => !m.removed).length;
   const people = () => setOpen({ kind: 'people' });
   const add = () => setOpen({ kind: 'expense' });
@@ -28,7 +28,7 @@ export default function SoftGroup({ group, view, me, name, cash, alone, recorder
           <Key small onClick={() => setOpen({ kind: 'group' })}>Edit group</Key>
         </header>
         <section className="soft-card balance" aria-label="Your balance">
-          <Display cents={view.bal[me] ?? 0} currency={group.currency} />
+          <Display cents={view.net[me] ?? 0} currency={group.currency} />
           <div className="soft-keys">
             <Key primary onClick={add}>+ Add expense</Key>
             <Key onClick={() => setOpen({ kind: 'payment' })} disabled={alone}>Settle up</Key>
@@ -38,7 +38,7 @@ export default function SoftGroup({ group, view, me, name, cash, alone, recorder
 
       <section className="soft-debts">
         <h2>Who pays whom</h2>
-        <Debts group={group} plan={view.plan} me={me} name={name} cash={cash} alone={alone}
+        <Debts group={group} plan={view.plan} together={view.together} withMe={withMe} name={side} cash={cash} alone={alone}
           onPay={(preset) => setOpen({ kind: 'payment', preset })}
           onExplain={view.rows.length ? () => setOpen({ kind: 'workings' }) : null} />
       </section>

@@ -5,13 +5,14 @@ import { byDay } from '../lib/days.js';
 import { CATEGORIES, categoryOf } from '../lib/categories.js';
 import { listNames } from '../lib/names.js';
 import { summaryText, toCsv } from '../lib/share.js';
+import { unitList } from '../lib/units.js';
 import { CategoryBars } from './Bars.jsx';
 import { Key, Screws } from './ui.jsx';
 import Scene from './Scene.jsx';
 import SplitChart from './SplitChart.jsx';
 
 /** Read-only summary of a group, laid out to be saved as a PDF from the browser's print window. */
-export default function Report({ group, bal, plan, people, rows }) {
+export default function Report({ group, bal, plan, people, rows, together, net }) {
   // The report gets passed around, so it uses real names instead of "You".
   const name = (id) => group.members[id]?.name ?? 'Former member';
   const cash = (v) => money(v, group.currency);
@@ -27,7 +28,9 @@ export default function Report({ group, bal, plan, people, rows }) {
     return () => { document.title = before; };
   }, [group.name]);
 
-  const facts = { group, bal, plan, people, rows, name };
+  const side = (id) => (together[id] ? listNames(together[id].map(name)) : name(id));
+  const stands = (v) => (v > 0 ? `gets ${cash(v)}` : v < 0 ? `owes ${cash(-v)}` : 'settled');
+  const facts = { group, bal, plan, people, rows, name, together, net };
   const whatsapp = () => window.open(`https://wa.me/?text=${encodeURIComponent(summaryText(facts))}`, '_blank', 'noopener');
   const download = () => {
     const url = URL.createObjectURL(new Blob([toCsv(facts)], { type: 'text/csv;charset=utf-8' }));
@@ -67,8 +70,8 @@ export default function Report({ group, bal, plan, people, rows }) {
             <li key={id} className="line">
               <span className="line-main">
                 <span>{name(id)}</span>
-                <span className={bal[id] > 0 ? 'plus' : bal[id] < 0 ? 'minus' : ''}>
-                  {bal[id] > 0 ? `gets ${cash(bal[id])}` : bal[id] < 0 ? `owes ${cash(-bal[id])}` : 'settled'}
+                <span className={together[id] ? '' : bal[id] > 0 ? 'plus' : bal[id] < 0 ? 'minus' : ''}>
+                  {together[id] ? 'settles together' : stands(bal[id])}
                 </span>
               </span>
               <span className="line-sub">
@@ -80,12 +83,25 @@ export default function Report({ group, bal, plan, people, rows }) {
           ))}
         </ul>
 
+        {unitList(together).length > 0 && (
+          <>
+            <h2>Settling together</h2>
+            <ul>
+              {unitList(together).map((unit) => (
+                <li key={unit[0]} className="line">
+                  <span className="line-main"><span>{side(unit[0])}</span><span>{stands(net[unit[0]])}</span></span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+
         <h2>Who pays whom</h2>
         {plan.length === 0 && <p className="receipt-empty">Everyone is settled up.</p>}
         <ul>
           {plan.map((p) => (
             <li key={p.from + p.to} className="line">
-              <span className="line-main"><span>{name(p.from)} pays {name(p.to)}</span><span>{cash(p.amount)}</span></span>
+              <span className="line-main"><span>{side(p.from)} {together[p.from] ? 'pay' : 'pays'} {side(p.to)}</span><span>{cash(p.amount)}</span></span>
             </li>
           ))}
         </ul>

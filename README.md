@@ -41,7 +41,8 @@ npm run test:rules   # checks firestore.rules in a local emulator; needs Java 25
 ## How it works
 
 - The logo is a balance with two people's coins. When the site opens, one coin crosses over and both sides become even. Tap to skip.
-- **Theme** switches between Day, Night, Wood, Plum, Soft dark and Soft light. The choice is saved on the device.
+- **Theme** switches between the Classic looks (Day, Night, Wood, Plum) and the Modern ones (Soft dark, Soft light). Each family
+  has a Custom choice where you pick the background, card and main button colours. The choice is saved on the device.
 - Without a connection the app shows what was last saved on the device. What you add then is sent once you're back online.
 - Amounts are stored as whole paise/cents, so shares always add up exactly. You can type 12.50 or 12,50.
 - A payment is stored like an expense whose only share belongs to the receiver.
@@ -65,6 +66,8 @@ npm run test:rules   # checks firestore.rules in a local emulator; needs Java 25
 - **How it's worked out**, under Who pays whom, shows the sums behind it: each person's total, item by item, and the payments.
 - **Activity** lists everything that happened in a group and who did it, with old and new values. It can show only expenses, payments or group changes.
   The app saves each line together with its change, and nobody can edit a line afterwards.
+- **Settle together** (under People) makes a couple, a family or any set of people pay and be paid as one. It changes only
+  who pays whom, not the expenses, and can be changed at any time.
 - Any member can edit or delete any expense. Only the person in charge of a group (whoever made it) can delete it
   or remove someone who has joined. A removed person can't use the invite link again unless that is undone.
 - Anyone can **leave a group** from Edit group. Their name and expenses stay, and the person in charge can let them

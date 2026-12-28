@@ -1,15 +1,18 @@
 import { shortDate } from '../lib/format.js';
 import { balances, paidOf, settlePlan } from '../lib/money.js';
 import { payerNames } from '../lib/names.js';
+import { unitList } from '../lib/units.js';
 import { Dialog } from './ui.jsx';
 
 /** Shows the sums behind "Who pays whom": each person's total, item by item, then the payments that clear them. */
-export default function WorkingsDialog({ view, name, cash, onClose }) {
-  const { bal, plan, people, rows } = view;
+export default function WorkingsDialog({ view, name, side, cash, onClose }) {
+  const { bal, plan, people, rows, together, net } = view;
+  const units = unitList(together);
   const signed = (v) => (v ? `${v > 0 ? '+' : '−'}${cash(Math.abs(v))}` : cash(0));
   const result = (id) => (bal[id] > 0 ? `gets ${cash(bal[id])}`
     : bal[id] < 0 ? `owes ${cash(-bal[id])}` : 'settled');
-  const owed = Object.values(bal).reduce((t, v) => t + Math.max(v, 0), 0);
+  // A unit counts once, under its first person.
+  const owed = Object.entries(net).reduce((t, [id, v]) => t + (together[id] && together[id][0] !== id ? 0 : Math.max(v, 0)), 0);
   // What it would take to pay back every bill on its own.
   const oneByOne = rows.reduce((t, e) => t + settlePlan(balances([], [e])).length, 0);
   const anyPayment = rows.some((e) => e.type === 'payment');
@@ -33,8 +36,23 @@ export default function WorkingsDialog({ view, name, cash, onClose }) {
         ))}
       </ul>
 
+      {units.length > 0 && (
+        <>
+          <h3 className="list-head">Settling together</h3>
+          <ul className="log workings">
+            {units.map((unit) => (
+              <li key={unit[0]}>
+                <b>{side(unit[0])}</b>
+                <b>{signed(net[unit[0]])}</b>
+                <p>{unit.map((id) => `${name(id)} ${signed(bal[id])}`).join(', ')}</p>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
       <h3 className="list-head">2. The fewest payments to settle</h3>
-      {plan.length === 0 ? <p className="hint note">Everyone is at zero, so nobody needs to pay.</p> : (
+      {plan.length === 0 ? <p className="hint note">Everyone is settled, so nobody needs to pay.</p> : (
         <>
           <p className="hint note">
             In total {cash(owed)} is owed, and the people who owe add up to exactly the same. Matching them up gives:
@@ -42,13 +60,13 @@ export default function WorkingsDialog({ view, name, cash, onClose }) {
           <ul className="log workings">
             {plan.map((p) => (
               <li key={p.from + p.to}>
-                <b>{name(p.from)} pays {name(p.to)}</b>
+                <b>{side(p.from)} {together[p.from] ? 'pay' : 'pays'} {side(p.to)}</b>
                 <b>{cash(p.amount)}</b>
               </li>
             ))}
           </ul>
           <p className="hint note">
-            After {plan.length === 1 ? 'this payment' : `these ${plan.length} payments`}, everyone is at zero.
+            After {plan.length === 1 ? 'this payment' : `these ${plan.length} payments`}, everyone is settled.
             {!anyPayment && oneByOne > plan.length && ` Paying back each bill separately would take ${oneByOne}.`}
           </p>
         </>

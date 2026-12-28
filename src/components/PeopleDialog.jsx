@@ -9,9 +9,10 @@ import ContactsDialog from './ContactsDialog.jsx';
 import DeleteKey from './DeleteKey.jsx';
 import { GoogleMark } from './GoogleMark.jsx';
 import InviteLink from './InviteLink.jsx';
+import Together from './Together.jsx';
 import { useContacts } from './useContacts.js';
 
-export default function PeopleDialog({ group, me, name, bal, entries, onClose }) {
+export default function PeopleDialog({ group, me, name, bal, entries, together, net, onClose }) {
   const { store, user, say, fail } = useApp();
   const { contacts, docs } = useContacts();
   const [listing, setListing] = useState(false);
@@ -69,9 +70,10 @@ export default function PeopleDialog({ group, me, name, bal, entries, onClose })
     setEditing(null);
   };
 
-  const balance = (id) => (
+  // Someone who settles with others has no balance of their own to show; the total is under Settle together.
+  const balance = (id) => (together[id] ? <b>settles together</b> : (
     <b>{bal[id] > 0 ? 'gets ' : bal[id] < 0 ? 'owes ' : ''}{bal[id] ? money(Math.abs(bal[id]), group.currency) : 'settled'}</b>
-  );
+  ));
 
   return (
     <>
@@ -118,6 +120,7 @@ export default function PeopleDialog({ group, me, name, bal, entries, onClose })
             </ul>
           </section>
         )}
+        {active.length > 1 && <Together group={group} name={name} together={together} net={net} ids={active.map(([id]) => id)} />}
         <section aria-label="Add from contacts">
           <h3 className="list-head">Add from contacts</h3>
           {everyone.length >= MAX_PEOPLE ? (

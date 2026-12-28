@@ -1,12 +1,14 @@
 import { CATEGORIES, categoryOf } from './categories.js';
 import { money, shortDate } from './format.js';
 import { paidOf, payersOf } from './money.js';
-import { payerNames } from './names.js';
+import { listNames, payerNames } from './names.js';
+import { unitList } from './units.js';
 
 const paidWho = (e, name) => `${name(e.paidBy)} paid ${name(Object.keys(e.splits)[0])}`;
 
 /** The group in a message: what was spent, how each person stands and who pays whom. */
-export function summaryText({ group, bal, plan, people, rows, name }) {
+export function summaryText({ group, bal, plan, people, rows, name, together = {}, net }) {
+  const side = (id) => (together[id] ? listNames(together[id].map(name)) : name(id));
   const cash = (v) => money(v, group.currency);
   const total = Object.values(people).reduce((t, p) => t + p.paid, 0);
   const [last, first] = [rows[0]?.date, rows.at(-1)?.date]; // newest first
@@ -17,10 +19,11 @@ export function summaryText({ group, bal, plan, people, rows, name }) {
     `Total spent: ${cash(total)}`,
     '',
     '*Each person*',
-    ...Object.entries(people).map(([id, p]) => `${name(id)}: paid ${cash(p.paid)}, share ${cash(p.share)}, ${stands(bal[id])}`),
+    ...Object.entries(people).map(([id, p]) => `${name(id)}: paid ${cash(p.paid)}, share ${cash(p.share)}${together[id] ? '' : `, ${stands(bal[id])}`}`),
+    ...(unitList(together).length ? ['', '*Settling together*', ...unitList(together).map((unit) => `${side(unit[0])}: ${stands(net[unit[0]])}`)] : []),
     '',
     '*Who pays whom*',
-    ...(plan.length ? plan.map((p) => `${name(p.from)} pays ${name(p.to)} ${cash(p.amount)}`) : ['Everyone is settled up.']),
+    ...(plan.length ? plan.map((p) => `${side(p.from)} ${together[p.from] ? 'pay' : 'pays'} ${side(p.to)} ${cash(p.amount)}`) : ['Everyone is settled up.']),
   ].filter((line) => line !== undefined).join('\n');
 }
 

@@ -95,6 +95,8 @@ export function createFirebaseStore(config) {
       })),
     setMember: (gid, mid, member, log) =>
       save(gid, { mid, ...log }, (batch, ref) => batch.update(ref, { [`members.${mid}`]: member ?? deleteField() })),
+    setUnits: (gid, units, names) =>
+      save(gid, { kind: 'units', names }, (batch, ref) => batch.update(ref, { units })),
     renameGroup: (gid, name, was) =>
       save(gid, { kind: 'renamed', name, was }, (batch, ref) => batch.update(ref, { name })),
     setScene: (gid, scene, was) =>

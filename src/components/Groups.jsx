@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { balances } from '../lib/money.js';
+import { settle, unitsOf } from '../lib/units.js';
 import { CURRENCIES, defaultCurrency, money } from '../lib/format.js';
 import { declineInvite, inviteContact } from '../lib/contacts.js';
 import { MAX_PEOPLE } from '../lib/names.js';
@@ -70,7 +71,7 @@ function Drawer({ group }) {
   useEffect(() => store.watchEntries(group.id, setEntries, fail), [store, group.id, fail]);
 
   const me = Object.keys(group.members).find((id) => group.members[id].uid === user.uid);
-  const mine = entries ? balances(Object.keys(group.members), entries)[me] ?? 0 : null;
+  const mine = entries ? settle(balances(Object.keys(group.members), entries), unitsOf(group)).net[me] ?? 0 : null;
   const count = Object.values(group.members).filter((m) => !m.removed).length;
 
   return (

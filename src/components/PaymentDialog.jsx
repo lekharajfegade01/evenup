@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { isEven, parseAmount, toInput } from '../lib/money.js';
+import { balances, parseAmount, toInput } from '../lib/money.js';
+import { settle, unitsOf } from '../lib/units.js';
 import { today } from '../lib/format.js';
 import { isSame } from '../lib/activity.js';
 import { Dialog, Field, Key, useApp } from './ui.jsx';
@@ -32,7 +33,8 @@ export default function PaymentDialog({ group, me, name, bal, entries, entry, pr
   };
   // Bill photos are only kept until everyone is settled up.
   const photos = entries.filter((e) => e.photo).map((e) => e.id);
-  const even = amount > 0 && Boolean(to) && isEven([...entries.filter((e) => e.id !== entry?.id), next]);
+  const even = amount > 0 && Boolean(to) && Object.values(settle(balances([], [...entries.filter((e) => e.id !== entry?.id), next]), unitsOf(group)).net)
+    .every((v) => v === 0);
   const clears = even && photos.length > 0;
 
   const save = (e) => {

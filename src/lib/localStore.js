@@ -56,6 +56,8 @@ export function createLocalStore() {
         if (member) db.groups[gid].members[mid] = member;
         else delete db.groups[gid].members[mid];
       }),
+    setUnits: async (gid, units, names) =>
+      save(gid, { kind: 'units', names }, (db) => (db.groups[gid].units = units)),
     renameGroup: async (gid, name, was) =>
       save(gid, { kind: 'renamed', name, was }, (db) => (db.groups[gid].name = name)),
     setScene: async (gid, scene, was) =>

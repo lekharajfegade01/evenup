@@ -10,7 +10,9 @@ service cloud.firestore {
           && g.currency is string && g.currency.size() == 3
           && g.members is map && g.members.size() <= 50
           && g.memberUids is list
-          && (!('scene' in g) || (g.scene is string && g.scene.size() <= 20));
+          && (!('scene' in g) || (g.scene is string && g.scene.size() <= 20))
+          // Who settles together: member id -> unit id.
+          && (!('units' in g) || (g.units is map && g.units.size() <= 50));
       }
 
       function isRemoved() { return uid() in resource.data.get('removedUids', []); }
@@ -27,7 +29,6 @@ service cloud.firestore {
       // taking a name nobody has claimed yet.
       function isJoining() {
         let mid = request.resource.data.lastJoin;
-        let before = resource.data.members;
         return !(uid() in resource.data.memberUids) && !isRemoved()
           && request.resource.data.diff(resource.data).affectedKeys()
                .hasOnly(['members', 'memberUids', 'lastJoin'])
@@ -74,7 +75,7 @@ service cloud.firestore {
 
       function isMemberEdit() {
         return uid() in resource.data.memberUids
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'scene', 'members'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'scene', 'members', 'units'])
           && (changed().size() == 0 || isOnePersonEdit());
       }
 
@@ -212,7 +213,7 @@ service cloud.firestore {
         function validLine(l) {
           return l.keys().hasOnly(['kind', 'by', 'at', 'mid', 'eid', 'name', 'names', 'was', 'entry'])
             && l.kind in ['created', 'renamed', 'scene', 'person-added', 'person-renamed', 'joined', 'left', 'removed', 'restored',
-                          'added', 'edited', 'deleted', 'photos']
+                          'added', 'edited', 'deleted', 'photos', 'units']
             && l.by == uid()
             && l.at is int
             && (!('name' in l) || (l.name is string && l.name.size() <= 60))

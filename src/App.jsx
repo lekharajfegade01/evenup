@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useState, useSyncExternalStore
 import { stored } from './lib/browser.js';
 import { isDemo, loadStore } from './lib/store.js';
 import { endSplash } from './lib/splash.js';
-import { applyTheme, savedTheme, THEMES } from './lib/theme.js';
+import { applyTheme, FAMILIES, lookOf, savedColors, savedTheme, THEMES } from './lib/theme.js';
 import { AppContext, Dialog, Key, Notice, Pictures, Waiting } from './components/ui.jsx';
 import { Broken } from './components/Broken.jsx';
 import Groups from './components/Groups.jsx';
@@ -43,8 +43,14 @@ export default function App() {
   const [profile, setProfile] = useState(false);
   const [theme, setTheme] = useState(savedTheme);
   const [themes, setThemes] = useState(false);
-  const { soft = false, dark = false } = THEMES[theme];
-  useLayoutEffect(() => applyTheme(theme), [theme]);
+  const [colors, setColors] = useState(savedColors);
+  const { soft = false, dark = false } = lookOf(theme, colors);
+  useLayoutEffect(() => applyTheme(lookOf(theme, colors)), [theme, colors]);
+  const paint = (part, color) => {
+    const next = { ...colors, [theme]: { ...colors[theme], [part]: color } };
+    stored(() => localStorage.setItem('colors', JSON.stringify(next)));
+    setColors(next);
+  };
   const pickTheme = (id) => { stored(() => localStorage.setItem('theme', id)); setTheme(id); };
   const online = useSyncExternalStore(watchLine, () => navigator.onLine);
 
@@ -118,10 +124,27 @@ export default function App() {
       {store && (user === null || (user && !route.page)) && <footer className="credit">Made by Lekharaj Fegade</footer>}
       {themes && (
         <Dialog title="Theme" onClose={() => setThemes(false)}>
-          <Pictures label="Look of the whole app" name="theme" value={theme} onChange={pickTheme}
-            options={Object.entries(THEMES).map(([id, { name, colors: [desk, panel, key] }]) => [id, name, (
-              <span className="look" style={{ background: desk }}><i style={{ background: panel }}><i style={{ background: key }} /></i></span>
-            )])} />
+          {FAMILIES.map(([family, isSoft]) => (
+            <Pictures key={family} label={family} name="theme" value={theme} onChange={pickTheme}
+              options={Object.entries(THEMES).filter(([, t]) => Boolean(t.soft) === isSoft).map(([id, t]) => {
+                const [desk, panel, key] = lookOf(id, colors).colors;
+                return [id, t.name, (
+                  <span className="look" style={{ background: desk }}><i style={{ background: panel }}><i style={{ background: key }} /></i></span>
+                )];
+              })} />
+          ))}
+          {THEMES[theme].custom && (
+            <fieldset className="colors">
+              <legend>Your colours</legend>
+              {[['desk', 'Background'], ['panel', 'Cards'], ['key', 'Main button']].map(([part, label]) => (
+                <label key={part}>
+                  <input type="color" value={colors[theme][part]} onChange={(e) => paint(part, e.target.value)} />
+                  <span>{label}</span>
+                </label>
+              ))}
+              <p className="hint note">A colour that would make the writing hard to read is shaded a little.</p>
+            </fieldset>
+          )}
           <p className="hint note">Saved on this device only. Your friends keep their own. The picture inside a group is separate: change it with Edit group.</p>
         </Dialog>
       )}

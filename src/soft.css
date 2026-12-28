@@ -74,9 +74,9 @@
   & .key:active:not(:disabled) > span, & .key > input:checked + span { transform: none; background: var(--well); box-shadow: var(--in), 0 0 0 1px var(--edge); }
   & .key:active:not(:disabled) > span { scale: 0.98; }
   & .key:disabled > span { filter: none; opacity: 0.45; }
-  & .key.primary { --hi: #86e8b1; --face: #5fce92; --ink: #0c2417; }
-  & .key.primary > span { box-shadow: 0 0 18px rgb(111 220 159 / 0.28), 2px 4px 8px rgb(0 0 0 / 0.45), inset 1px 1px 1px rgb(255 255 255 / 0.5); }
-  & .key.primary:active:not(:disabled) > span { background: #4fb880; box-shadow: inset 2px 3px 6px rgb(0 0 0 / 0.35); }
+  & .key.primary { --hi: var(--primary-hi, #86e8b1); --face: var(--primary-face, #5fce92); --ink: var(--primary-ink, #0c2417); }
+  & .key.primary > span { box-shadow: 0 0 18px color-mix(in srgb, var(--face) 28%, transparent), 2px 4px 8px rgb(0 0 0 / 0.45), inset 1px 1px 1px rgb(255 255 255 / 0.5); }
+  & .key.primary:active:not(:disabled) > span { background: color-mix(in srgb, var(--face), #000 14%); box-shadow: inset 2px 3px 6px rgb(0 0 0 / 0.35); }
   & .key.primary:disabled > span { box-shadow: none; }
   & .key.danger { --hi: var(--danger-hi); --face: var(--danger-lo); --ink: var(--danger-ink); }
   & .key.whatsapp { --hi: var(--chat-hi); --face: var(--chat-lo); --ink: var(--chat-ink); }

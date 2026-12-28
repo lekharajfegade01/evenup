@@ -65,6 +65,13 @@ ok('a member leaves', () => updateDoc(group('mem'), {
 ok('a member renames the group and changes its scene',
   () => updateDoc(group('mem'), { name: 'Goa' }), () => updateDoc(group('mem'), { scene: 'none' }));
 
+// Settling together
+ok('a member sets and changes who settles together',
+  () => updateDoc(group('mem'), { units: { a: 'u', b: 'u' } }), () => updateDoc(group('mem'), { units: {} }),
+  () => setDoc(doc(as('mem'), 'groups/g/log/u'), { kind: 'units', names: ['Own and Mem'], by: 'mem', at: 1 }));
+no('an outsider cannot set who settles together', () => updateDoc(group('out'), { units: { a: 'u' } }));
+no('who settles together must be a map', () => updateDoc(group('mem'), { units: 'all' }));
+
 // People: what must be refused
 for (const who of ['mem', 'own']) {
   no(`${who} cannot take over a name`, () => updateDoc(group(who), { 'members.c.uid': who }));

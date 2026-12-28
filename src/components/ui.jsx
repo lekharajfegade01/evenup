@@ -111,7 +111,13 @@ export function Waiting({ className = 'waiting', children }) {
     const t = setTimeout(() => setLong(true), 8000);
     return () => clearTimeout(t);
   }, []);
-  return <p className={className} role="status">{children}{long && ' This is taking longer than usual. Check your internet connection.'}</p>;
+  return (
+    <p className={className} role="status">
+      {children}{long && ' This is taking longer than usual. Check your internet connection.'}
+      {/* An iPhone can leave the saved copy unanswering, which only loading the page again cures. Without a connection that would not load at all. */}
+      {long && navigator.onLine && <><br /><Key small onClick={() => location.reload()}>Reload</Key></>}
+    </p>
+  );
 }
 
 export function Dialog({ title, onClose, className = '', children }) {

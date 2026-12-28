@@ -1,6 +1,6 @@
 import { shortDate } from '../lib/format.js';
 import { balances, paidOf, settlePlan } from '../lib/money.js';
-import { payerNames } from '../lib/names.js';
+import { payerNames, verb } from '../lib/names.js';
 import { asOne, unitList } from '../lib/units.js';
 import { Dialog } from './ui.jsx';
 import SplitChart from './SplitChart.jsx';
@@ -10,8 +10,8 @@ export default function WorkingsDialog({ view, name, side, cash, chart, onClose 
   const { bal, plan, people, rows, together, net } = view;
   const units = unitList(together);
   const signed = (v) => (v ? `${v > 0 ? '+' : '−'}${cash(Math.abs(v))}` : cash(0));
-  const result = (id) => (bal[id] > 0 ? `gets ${cash(bal[id])}`
-    : bal[id] < 0 ? `owes ${cash(-bal[id])}` : 'settled');
+  const result = (id) => (bal[id] > 0 ? `${verb(name(id), 'get')} ${cash(bal[id])}`
+    : bal[id] < 0 ? `${verb(name(id), 'owe')} ${cash(-bal[id])}` : 'settled');
   // A unit counts once, under its first person.
   const owed = Object.entries(net).reduce((t, [id, v]) => t + (together[id] && together[id][0] !== id ? 0 : Math.max(v, 0)), 0);
   // What it would take to pay back every bill on its own.
@@ -61,7 +61,7 @@ export default function WorkingsDialog({ view, name, side, cash, chart, onClose 
           <ul className="log workings">
             {plan.map((p) => (
               <li key={p.from + p.to}>
-                <b>{side(p.from)} {together[p.from] ? 'pay' : 'pays'} {side(p.to)}</b>
+                <b>{side(p.from)} {verb(side(p.from), 'pay', together[p.from])} {side(p.to)}</b>
                 <b>{cash(p.amount)}</b>
               </li>
             ))}

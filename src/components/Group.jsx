@@ -83,7 +83,7 @@ export default function Group({ gid, report }) {
   const dialogs = (
     <>
       {open?.kind === 'expense' && <ExpenseDialog {...shared} entry={entry} preset={open.preset} onAdded={onAdded} />}
-      {open?.kind === 'bills' && <BillsDialog group={group} cash={cash} onClose={shared.onClose} />}
+      {open?.kind === 'bills' && <BillsDialog group={group} billId={open.bill} cash={cash} onClose={shared.onClose} />}
       {open?.kind === 'payment' && <PaymentDialog {...shared} entries={entries} entry={entry} onAdded={onAdded} preset={open.preset ?? view.plan.find((p) => withMe(p.from) || withMe(p.to))} />}
       {open?.kind === 'photo' && <PhotoDialog gid={gid} entry={entry} onClose={shared.onClose} />}
       {open?.kind === 'people' && <PeopleDialog {...shared} entries={entries} together={view.together} net={view.net} />}

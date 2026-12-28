@@ -1,3 +1,4 @@
+import { verb } from '../lib/names.js';
 import { isDemo } from '../lib/store.js';
 import { Key, useApp } from './ui.jsx';
 
@@ -19,7 +20,7 @@ export default function Debts({ group, plan, together, withMe, name, cash, alone
         <ul>
           {plan.map((p) => (
             <li key={p.from + p.to}>
-              <span>{name(p.from)} {together[p.from] ? 'pay' : 'pays'} {name(p.to)}</span>
+              <span>{name(p.from)} {verb(name(p.from), 'pay', together[p.from])} {name(p.to)}</span>
               <b>{cash(p.amount)}</b>
               <span className="row-keys">
                 <Key small onClick={() => onPay(p)}

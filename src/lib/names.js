@@ -1,7 +1,10 @@
 import { payersOf } from './money.js';
 
-/** How the signed-in person's own name is shown to them, wherever people are listed. */
-export const asYou = (name) => `${name} (you)`;
+/** How the signed-in person's own name is shown to them, wherever people are listed. "Me (you)" says it twice. */
+export const asYou = (name) => (name?.trim().toLowerCase() === 'me' ? 'You' : `${name} (you)`);
+
+/** "You pay", "Ravi pays", "Ravi and Asha pay". */
+export const verb = (who, plain, together) => (together || who === 'You' ? plain : `${plain}s`);
 
 /** The most people a group can hold, as in firestore.rules. Someone who was removed keeps their place. */
 export const MAX_PEOPLE = 50;

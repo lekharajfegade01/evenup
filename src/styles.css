@@ -667,6 +667,14 @@ html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: stable; } /* the pa
 .month-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 14px; }
 .month-nav h2, .receipt .month-nav h2 { font-size: 1.1rem; font-weight: 600; text-align: center; border: 0; padding: 0; }
 .month h3 { margin-top: 22px; padding-bottom: 6px; border-bottom: 1px solid color-mix(in srgb, currentColor 35%, transparent); font-size: 1rem; font-weight: 600; }
+.month-title { border: 0; background: none; padding: 4px 0; white-space: nowrap; font: inherit; color: inherit; cursor: pointer; }
+.calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; text-align: center; }
+.calendar > b { font-size: 0.8rem; }
+.calendar > div { min-height: 46px; padding: 2px; border: 1px solid color-mix(in srgb, currentColor 25%, transparent); border-radius: 6px; font-size: 0.8rem; }
+.calendar > div > span { display: block; }
+.calendar i { font-style: normal; font-size: 0.75rem; }
+.calendar-key { list-style: none; padding: 0; margin: 12px 0 0; }
+.calendar-key li { padding: 3px 0; }
 .month-sums { display: flex; gap: 10px; margin: 14px 0 0; }
 .month-sums div { flex: 1; padding: 10px; border: 1px solid color-mix(in srgb, currentColor 25%, transparent); border-radius: 10px; text-align: center; }
 .month-sums dt { font-size: 0.875rem; opacity: 0.75; }
@@ -676,6 +684,12 @@ html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: stable; } /* the pa
 .bills li > span:nth-child(2) { flex: 1 1 7em; overflow-wrap: anywhere; }
 .bills small { display: block; font-size: 0.875rem; opacity: 0.75; }
 .bills b { font-variant-numeric: tabular-nums; }
+.bill-keys { display: flex; gap: 8px; margin-left: auto; }
+.bill-when { grid-column: 1 / -1; display: flex; gap: 8px; flex-wrap: wrap; }
+.bill-when > * { flex: 1; min-width: 0; }
+.bill-when > :first-child:nth-last-child(3) { flex-basis: 100%; }
+.missed { display: flex; flex: 1 0 100%; align-items: center; justify-content: flex-end; gap: 8px; font-size: 0.875rem; }
+.missed output { min-width: 2ch; text-align: center; font-size: 1rem; font-weight: 600; }
 .bill-line { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 6.5em) auto; align-items: end; gap: 8px; min-width: 0; margin: 0 0 12px; padding: 0; border: 0; }
 
 /* People counted as one, shown in one box. */

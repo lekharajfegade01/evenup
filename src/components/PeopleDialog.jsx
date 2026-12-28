@@ -2,14 +2,15 @@ import { useState } from 'react';
 import { inviteContact, saidNo } from '../lib/contacts.js';
 import { money } from '../lib/format.js';
 import { payersOf } from '../lib/money.js';
-import { MAX_PEOPLE, tidy } from '../lib/names.js';
+import { MAX_PEOPLE, listNames, tidy } from '../lib/names.js';
 import { isDemo, newId } from '../lib/store.js';
+import { splitUnit, unitList } from '../lib/units.js';
 import { Dialog, Field, Key, useApp } from './ui.jsx';
 import ContactsDialog from './ContactsDialog.jsx';
 import DeleteKey from './DeleteKey.jsx';
 import { GoogleMark } from './GoogleMark.jsx';
 import InviteLink from './InviteLink.jsx';
-import Together from './Together.jsx';
+import Together, { unitNames } from './Together.jsx';
 import { useContacts } from './useContacts.js';
 
 export default function PeopleDialog({ group, me, name, bal, entries, together, net, onClose }) {
@@ -70,38 +71,54 @@ export default function PeopleDialog({ group, me, name, bal, entries, together, 
     setEditing(null);
   };
 
-  // Someone who settles with others has no balance of their own to show; the total is under Settle together.
-  const balance = (id) => (together[id] ? <b>settles together</b> : (
-    <b>{bal[id] > 0 ? 'gets ' : bal[id] < 0 ? 'owes ' : ''}{bal[id] ? money(Math.abs(bal[id]), group.currency) : 'settled'}</b>
-  ));
+  const units = unitList(together);
+  const stands = (v) => <b>{v > 0 ? 'gets ' : v < 0 ? 'owes ' : ''}{v ? money(Math.abs(v), group.currency) : 'settled'}</b>;
+  const separate = (unit) => {
+    const next = splitUnit(group.units, unit);
+    store.setUnits(group.id, next, unitNames(group, next)).catch(fail);
+  };
+
+  // Someone counted as one with others has no balance of their own: the total is on the line above them.
+  const row = ([id, m]) => (
+    <li key={id}>
+      <div>
+        <span>{name(id)}{!together[id] ? stands(bal[id]) : !isDemo && !m.uid && <b>not joined yet</b>}</span>
+        {(owner || id === me || !m.uid) && (
+          <Key small aria-label={`Edit ${name(id)}`} aria-expanded={editing === id}
+            onClick={() => setEditing(editing === id ? null : id)}>Edit</Key>
+        )}
+      </div>
+      {!m.uid && refused(id) && <p className="hint note">Said no to the invite.</p>}
+      {editing === id && (
+        <EditPerson member={m} onSave={(to) => rename(id, m, to)}
+          onAskAgain={!m.uid && refused(id) ? () => askAgain(id, m) : null}
+          onRemove={id === me ? null : () => remove(id, m)} />
+      )}
+    </li>
+  );
 
   return (
     <>
       <Dialog title="People" onClose={onClose}>
-        {lists.map(([heading, members]) => members.length > 0 && (
-          <section key={heading} aria-label={heading}>
-            {!isDemo && <h3 className="list-head">{heading} <small>{members.length}</small></h3>}
-            <ul className="shares">
-              {members.map(([id, m]) => (
-                <li key={id}>
-                  <div>
-                    <span>{name(id)}{balance(id)}</span>
-                    {(owner || id === me || !m.uid) && (
-                      <Key small aria-label={`Edit ${name(id)}`} aria-expanded={editing === id}
-                        onClick={() => setEditing(editing === id ? null : id)}>Edit</Key>
-                    )}
-                  </div>
-                  {!m.uid && refused(id) && <p className="hint note">Said no to the invite.</p>}
-                  {editing === id && (
-                    <EditPerson member={m} onSave={(to) => rename(id, m, to)}
-                      onAskAgain={!m.uid && refused(id) ? () => askAgain(id, m) : null}
-                      onRemove={id === me ? null : () => remove(id, m)} />
-                  )}
-                </li>
-              ))}
-            </ul>
+        {units.map((unit) => (
+          <section key={unit[0]} className="as-one" aria-label={listNames(unit.map(name))}>
+            <h3 className="list-head">{listNames(unit.map(name))}</h3>
+            <p className="as-one-sum">
+              <span>Counted as one: {stands(net[unit[0]])}</span>
+              <Key small aria-label={`Separate ${listNames(unit.map(name))}`} onClick={() => separate(unit)}>Separate</Key>
+            </p>
+            <ul className="shares">{unit.map((id) => row([id, group.members[id]]))}</ul>
           </section>
         ))}
+        {lists.map(([heading, members]) => {
+          const own = members.filter(([id]) => !together[id]);
+          return own.length > 0 && (
+            <section key={heading} aria-label={heading}>
+              {!isDemo && <h3 className="list-head">{heading} <small>{own.length}</small></h3>}
+              <ul className="shares">{own.map(row)}</ul>
+            </section>
+          );
+        })}
         {removed.length > 0 && (
           <section aria-label="Left or removed">
             <h3 className="list-head">Left or removed <small>{removed.length}</small></h3>
@@ -109,7 +126,7 @@ export default function PeopleDialog({ group, me, name, bal, entries, together, 
               {removed.map(([id, m]) => (
                 <li key={id}>
                   <div>
-                    <span>{m.name}{balance(id)}</span>
+                    <span>{m.name}{stands(bal[id])}</span>
                     {(owner || m.removed === true) && (
                       <Key small aria-label={m.left ? `Let ${m.name} back in` : `Undo removing ${m.name}`}
                         onClick={() => restore(id, m)}>{m.left ? 'Let back in' : 'Undo'}</Key>
@@ -120,7 +137,7 @@ export default function PeopleDialog({ group, me, name, bal, entries, together, 
             </ul>
           </section>
         )}
-        {active.length > 1 && <Together group={group} name={name} together={together} net={net} ids={active.map(([id]) => id)} />}
+        {active.length > 1 && <Together group={group} name={name} together={together} ids={active.map(([id]) => id)} />}
         <section aria-label="Add from contacts">
           <h3 className="list-head">Add from contacts</h3>
           {everyone.length >= MAX_PEOPLE ? (

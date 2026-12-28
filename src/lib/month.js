@@ -23,7 +23,7 @@ export const billsOf = (group) => Object.entries(group.bills ?? {})
   .sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name));
 
 /** A bill is paid in a month by an expense of that month with the same name. `rows` are newest first. */
-export function monthView(rows, bills, month, me) {
+export function monthView(rows, bills, month, mine) {
   const inMonth = rows.filter((e) => monthOf(e.date) === month);
   const expenses = inMonth.filter((e) => e.type === 'expense');
   const used = new Set();
@@ -34,7 +34,7 @@ export function monthView(rows, bills, month, me) {
   });
   return {
     total: expenses.reduce((t, e) => t + e.amount, 0),
-    share: expenses.reduce((t, e) => t + (e.splits[me] ?? 0), 0),
+    share: expenses.reduce((t, e) => t + mine.reduce((s, id) => s + (e.splits[id] ?? 0), 0), 0),
     bills: lines,
     other: expenses.filter((e) => !used.has(e.id)),
     payments: inMonth.filter((e) => e.type === 'payment'),

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { emojiFor } from '../lib/categories.js';
 import { shortDate } from '../lib/format.js';
 import { paidOf } from '../lib/money.js';
+import { asOne } from '../lib/units.js';
 import { payerNames } from '../lib/names.js';
 import { Display, Key } from './ui.jsx';
 import Debts from './Debts.jsx';
@@ -12,7 +13,7 @@ import TabBar, { Icon } from './TabBar.jsx';
 import Month from './Month.jsx';
 
 /** The group screen in the soft themes: a balance card, expense cards and a bottom bar. */
-export default function SoftGroup({ group, view, me, name, side, withMe, cash, alone, recorder, flat, setOpen }) {
+export default function SoftGroup({ group, view, me, name, side, withMe, cash, alone, recorder, flat, mine, mates, setOpen }) {
   const count = Object.values(group.members).filter((m) => !m.removed).length;
   const people = () => setOpen({ kind: 'people' });
   const add = () => setOpen({ kind: 'expense' });
@@ -35,7 +36,7 @@ export default function SoftGroup({ group, view, me, name, side, withMe, cash, a
           <Key small onClick={() => setOpen({ kind: 'group' })}>Edit group</Key>
         </header>
         <section className="soft-card balance" aria-label="Your balance">
-          <Display cents={view.net[me] ?? 0} currency={group.currency} />
+          <Display cents={view.net[me] ?? 0} currency={group.currency} mates={mates} />
           <div className="soft-keys">
             <Key primary onClick={add}>+ Add expense</Key>
             <Key onClick={() => setOpen({ kind: 'payment' })} disabled={alone}>Settle up</Key>
@@ -51,7 +52,7 @@ export default function SoftGroup({ group, view, me, name, side, withMe, cash, a
       </section>
 
       <section className="soft-history" aria-label="History">
-        {flat ? <Month {...{ group, me, name, cash, setOpen, onLog }} rows={view.rows}>{card}</Month>
+        {flat ? <Month {...{ group, mine, name, cash, setOpen, onLog }} rows={view.rows}>{card}</Month>
           : <History rows={view.rows} plan={view.plan} cash={cash} onLog={onLog}>{card}</History>}
         {flat && view.rows.some((e) => e.type === 'expense') && <Key small className="explain" onClick={analyse}>See the analysis</Key>}
       </section>
@@ -59,7 +60,7 @@ export default function SoftGroup({ group, view, me, name, side, withMe, cash, a
       {!flat && view.rows.some((e) => e.type === 'expense') && (
         <section className="soft-chart">
           <h2>Split chart</h2>
-          <SplitChart people={view.people} name={name} cash={cash} />
+          <SplitChart people={asOne(view.people, view.together)} name={side} cash={cash} />
           <Key small className="explain" onClick={analyse}>See the analysis</Key>
         </section>
       )}

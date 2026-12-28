@@ -2,7 +2,7 @@ import { CATEGORIES, categoryOf, emojiFor } from './categories.js';
 import { shortDate } from './format.js';
 import { toInput } from './money.js';
 import { asYou, listNames } from './names.js';
-import { sceneLabel } from './scenes.js';
+import { TYPES, sceneLabel } from './scenes.js';
 
 const receiver = (e) => Object.keys(e.splits)[0];
 
@@ -91,7 +91,7 @@ const KINDS = { // picture, and whether something is new, changed or gone
   created: ['🎉', 'new'], renamed: ['🏷️', 'edit'], scene: ['🖼️', 'edit'],
   'person-added': ['👤', 'new'], 'person-renamed': ['👤', 'edit'], joined: ['👋', 'new'], restored: ['👤', 'new'],
   removed: ['👤', 'gone'], left: ['🚪', 'gone'], photos: ['📷', 'gone'],
-  units: ['🤝', 'edit'], bills: ['🧾', 'edit'], added: [null, 'new'], edited: [null, 'edit'], deleted: [null, 'gone'],
+  units: ['🤝', 'edit'], bills: ['🧾', 'edit'], type: ['🔁', 'edit'], added: [null, 'new'], edited: [null, 'edit'], deleted: [null, 'gone'],
 };
 
 /** What a line is about ('expense', 'payment' or 'group'), with a picture and a tone for it. */
@@ -124,6 +124,10 @@ export function describe(l, words) {
       details: l.names.length ? l.names : ['Everyone settles on their own'],
     };
     case 'bills': return { title: `${by} changed the monthly bills`, details: l.names.length ? l.names : ['No monthly bills now'] };
+    case 'type': {
+      const label = (id) => TYPES.find(([t]) => t === id)?.[1] ?? id;
+      return { title: `${by} changed what the group is for`, details: [{ was: label(l.was), now: label(l.name) }] };
+    }
     case 'joined': return { title: `${by} joined the group`, details: [] };
     case 'removed': return { title: `${by} removed ${l.name}`, details: [] };
     case 'left': return { title: `${by} left the group`, details: l.names ? [`${l.names[0]} is in charge of the group now`] : [] };

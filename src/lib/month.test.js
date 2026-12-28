@@ -30,7 +30,7 @@ describe('monthView', () => {
   const bills = [{ id: 'r', name: 'Rent', amount: 1000 }, { id: 'w', name: 'Wi-Fi', amount: 80 }];
 
   it('marks bills paid by name, only within the month', () => {
-    const view = monthView(rows, bills, '2026-12', 'b');
+    const view = monthView(rows, bills, '2026-12', ['b']);
     expect(view.bills.map((b) => b.paid?.id)).toEqual(['1', undefined]);
     expect(view.other.map((e) => e.id)).toEqual(['2']);
     expect(view.payments.map((e) => e.id)).toEqual(['p']);
@@ -38,7 +38,7 @@ describe('monthView', () => {
   });
   it('does not count one expense for two bills of the same name', () => {
     const twice = [{ id: 'm', name: 'Milk', amount: 1 }, { id: 'n', name: 'Milk', amount: 1 }];
-    expect(monthView(rows, twice, '2026-12', 'a').bills.map((b) => b.paid?.id)).toEqual(['2', undefined]);
+    expect(monthView(rows, twice, '2026-12', ['a']).bills.map((b) => b.paid?.id)).toEqual(['2', undefined]);
   });
   it('copies the last time only while its people are still there', () => {
     expect(lastPaid(rows, 'RENT', { a: {}, b: {} }).id).toBe('1');

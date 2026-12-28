@@ -31,6 +31,16 @@ export function settle(bal, units = {}) {
 export const unitsOf = (group) =>
   Object.fromEntries(Object.entries(group.units ?? {}).filter(([id]) => group.members[id] && !group.members[id].removed));
 
+/** Paid and share with each unit added up under its first person, to show it as one. */
+export function asOne(people, together) {
+  const out = {};
+  for (const [id, p] of Object.entries(people)) {
+    const row = (out[together[id]?.[0] ?? id] ??= {});
+    for (const [key, v] of Object.entries(p)) row[key] = (row[key] ?? 0) + v;
+  }
+  return out;
+}
+
 /** Each unit once. */
 export const unitList = (together) => [...new Set(Object.values(together))];
 

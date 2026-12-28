@@ -9,10 +9,10 @@ import Days from './Days.jsx';
 const monthTitle = (month) => new Date(`${month}-15T12:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
 
 /** A flat's screen: one month at a time, with its regular bills. `children` draws one row of the other spending. */
-export default function Month({ group, rows, me, name, cash, setOpen, onLog, children }) {
+export default function Month({ group, rows, mine, name, cash, setOpen, onLog, children }) {
   const now = monthOf(today());
   const [month, setMonth] = useState(now);
-  const view = monthView(rows, billsOf(group), month, me);
+  const view = monthView(rows, billsOf(group), month, mine);
   // Something dated ahead must still be reachable.
   const latest = rows.length && monthOf(rows[0].date) > now ? monthOf(rows[0].date) : now;
 
@@ -30,7 +30,7 @@ export default function Month({ group, rows, me, name, cash, setOpen, onLog, chi
       </div>
       <dl className="month-sums">
         <div><dt>{month === now ? 'This month' : 'Spent'}</dt><dd>{cash(view.total)}</dd></div>
-        <div><dt>Your share</dt><dd>{cash(view.share)}</dd></div>
+        <div><dt>{mine.length > 1 ? 'Your side’s share' : 'Your share'}</dt><dd>{cash(view.share)}</dd></div>
       </dl>
 
       <h3>Monthly bills</h3>

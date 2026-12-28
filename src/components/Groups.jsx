@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { balances } from '../lib/money.js';
 import { settle, unitsOf } from '../lib/units.js';
-import { byScene } from '../lib/scenes.js';
+import { TYPES, byScene, sceneFor, typeOf } from '../lib/scenes.js';
 import { CURRENCIES, dayOf, defaultCurrency, money, shortDate } from '../lib/format.js';
 import { declineInvite, inviteContact } from '../lib/contacts.js';
 import { MAX_PEOPLE, tidy } from '../lib/names.js';
 import { isDemo, newId } from '../lib/store.js';
-import { Dialog, Field, Key, Screws, Waiting, useApp } from './ui.jsx';
+import { Dialog, Field, Key, KeyBank, Screws, Waiting, useApp } from './ui.jsx';
 import TabBar from './TabBar.jsx';
 import ContactsDialog from './ContactsDialog.jsx';
 import { GoogleMark } from './GoogleMark.jsx';
@@ -106,6 +106,8 @@ function NewGroup({ contacts, ready, names, onClose }) {
   const [currency, setCurrency] = useState(defaultCurrency);
   const [picked, setPicked] = useState([]);
   const [listing, setListing] = useState(false);
+  const [chosen, setChosen] = useState(null); // until then, the type follows the name
+  const kind = chosen ?? typeOf({ name });
 
   const taken = names.some((n) => tidy(n) === tidy(name));
 
@@ -117,9 +119,10 @@ function NewGroup({ contacts, ready, names, onClose }) {
       [newId(), { name: user.name, uid: user.uid, at }],
       ...people.map(({ contact, mid }) => [mid, { name: contact.name, uid: null, at }]),
     ]);
+    const scene = sceneFor(kind, name);
     // Not awaited: it works at once on this device and syncs in the background.
     const { id, saved } = store.createGroup({
-      name: name.trim(), currency, members, memberUids: [user.uid], createdBy: user.uid, createdAt: at,
+      name: name.trim(), currency, members, memberUids: [user.uid], createdBy: user.uid, createdAt: at, kind, ...(scene && { scene }),
     }, { kind: 'created', name: name.trim(), names: people.map((p) => p.contact.name) });
     saved.catch(fail);
     for (const { contact, mid } of people) {
@@ -137,6 +140,7 @@ function NewGroup({ contacts, ready, names, onClose }) {
             <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} required pattern=".*\S.*" placeholder="Goa trip" autoFocus />
           </Field>
           {taken && <p className="hint note">You already have a group with this name. Add a month or who it's with, such as "Goa family", to tell them apart.</p>}
+          <KeyBank label="What is it for?" name="kind" options={TYPES} value={kind} onChange={setChosen} />
           <fieldset className="picks">
             <legend>Who's in it</legend>
             {contacts.length > 0 && (

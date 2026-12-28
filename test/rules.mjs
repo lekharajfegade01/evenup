@@ -80,6 +80,13 @@ no('an outsider cannot set the monthly bills', () => updateDoc(group('out'), { b
 no('monthly bills must be a map', () => updateDoc(group('mem'), { bills: 'rent' }));
 no('monthly bills stop at 20', () => updateDoc(group('mem'), { bills: Object.fromEntries(Array.from({ length: 21 }, (_, i) => [`b${i}`, {}])) }));
 
+// Trip or flat
+ok('a member sets what the group is for',
+  () => updateDoc(group('mem'), { kind: 'flat' }),
+  () => setDoc(doc(as('mem'), 'groups/g/log/k'), { kind: 'type', name: 'flat', was: 'trip', by: 'mem', at: 1 }));
+no('an outsider cannot set what the group is for', () => updateDoc(group('out'), { kind: 'flat' }));
+no('a group is only a trip or a flat', () => updateDoc(group('mem'), { kind: 'club' }));
+
 // People: what must be refused
 for (const who of ['mem', 'own']) {
   no(`${who} cannot take over a name`, () => updateDoc(group(who), { 'members.c.uid': who }));

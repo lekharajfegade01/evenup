@@ -2,3 +2,6 @@ node_modules
 dist
 .DS_Store
 *.local
+
+# Logs left by the Firebase emulator and command line
+*-debug.log

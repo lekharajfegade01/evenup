@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { balances, paidOf, personTotals } from '../lib/money.js';
-import { settle, unitsOf } from '../lib/units.js';
+import { asOne, settle, unitsOf } from '../lib/units.js';
 import { money, shortDate } from '../lib/format.js';
 import { asYou, listNames, payerNames } from '../lib/names.js';
 import { Display, Key, Screws, Waiting, useApp } from './ui.jsx';
@@ -21,7 +21,7 @@ import SplitChart from './SplitChart.jsx';
 import Scene from './Scene.jsx';
 import Month from './Month.jsx';
 import BillsDialog from './BillsDialog.jsx';
-import { sceneOf } from '../lib/scenes.js';
+import { typeOf } from '../lib/scenes.js';
 
 export default function Group({ gid, report }) {
   const { store, user, fail, soft } = useApp();
@@ -75,6 +75,8 @@ export default function Group({ gid, report }) {
   const side = (id) => (view.together[id] ? listNames(view.together[id].map(name)) : name(id));
   const withMe = (id) => id === me || Boolean(view.together[id]?.includes(me));
   const alone = Object.keys(view.bal).length < 2;
+  const mine = view.together[me] ?? [me];
+  const mates = mine.length > 1 ? listNames(mine.filter((id) => id !== me).map(name)) : null;
 
   // The newest copy, in case someone else changed it while the dialog is open.
   const entry = open?.entry && (entries.find((e) => e.id === open.entry.id) ?? open.entry);
@@ -92,7 +94,7 @@ export default function Group({ gid, report }) {
     </>
   );
 
-  const flat = sceneOf(group) === 'home'; // shown a month at a time
+  const flat = typeOf(group) === 'flat'; // shown a month at a time
   const row = (e) => (
     <Row key={e.id} entry={e} me={me} name={name} cash={cash} recorder={recorder}
       onOpen={() => setOpen({ kind: e.type, entry: e })} />
@@ -102,7 +104,7 @@ export default function Group({ gid, report }) {
   if (soft) {
     return (
       <>
-        <SoftGroup {...{ group, view, me, name, side, withMe, cash, alone, recorder, flat, setOpen }} />
+        <SoftGroup {...{ group, view, me, name, side, withMe, cash, alone, recorder, flat, mine, mates, setOpen }} />
         {dialogs}
       </>
     );
@@ -114,7 +116,7 @@ export default function Group({ gid, report }) {
       <section className="machine till">
         <Screws />
         <h1 className="engraved">{group.name}</h1>
-        <Display cents={view.net[me] ?? 0} currency={group.currency} />
+        <Display cents={view.net[me] ?? 0} currency={group.currency} mates={mates} />
         <div className="keypad">
           <Key primary className="big" onClick={() => setOpen({ kind: 'expense' })}>Add expense</Key>
           <Key onClick={() => setOpen({ kind: 'payment' })} disabled={alone}>Settle up</Key>
@@ -133,7 +135,7 @@ export default function Group({ gid, report }) {
         {!flat && view.rows.some((e) => e.type === 'expense') && (
           <>
             <h2 className="engraved small">Split chart</h2>
-            <SplitChart people={view.people} name={name} cash={cash} />
+            <SplitChart people={asOne(view.people, view.together)} name={side} cash={cash} />
           </>
         )}
       </section>
@@ -142,7 +144,7 @@ export default function Group({ gid, report }) {
         <div className="printer-slot" aria-hidden="true" />
         <div className="receipt">
           <h2>{group.name}</h2>
-          {flat ? <Month {...{ group, me, name, cash, setOpen, onLog }} rows={view.rows}>{row}</Month> : (
+          {flat ? <Month {...{ group, mine, name, cash, setOpen, onLog }} rows={view.rows}>{row}</Month> : (
             <>
               <History rows={view.rows} plan={view.plan} cash={cash} onLog={onLog}>{row}</History>
               {view.rows.length > 0 && (

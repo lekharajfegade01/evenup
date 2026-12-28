@@ -1,5 +1,5 @@
-import { expect, it } from 'vitest';
-import { byScene, sceneLabel, sceneOf } from './scenes.js';
+import { describe, expect, it } from 'vitest';
+import { byScene, sceneFor, typeOf, sceneLabel, sceneOf } from './scenes.js';
 
 it('guesses a scene from the group name', () => {
   const guess = (name) => sceneOf({ name });
@@ -36,4 +36,20 @@ it('puts groups under their scene, keeping their order', () => {
   expect(byScene(groups).map(([label, list]) => [label, list.map((g) => g.name)])).toEqual([
     ['Beach', ['Goa', 'Krabi']], ['Other', ['Ravi and Asha']], ['Food', ['Goa food trip']],
   ]);
+});
+
+describe('typeOf', () => {
+  it('keeps what was chosen, and goes by the picture otherwise', () => {
+    expect(typeOf({ name: 'Pune flat' })).toBe('flat');
+    expect(typeOf({ name: 'Family trip', kind: 'trip' })).toBe('trip');
+    expect(typeOf({ name: 'Bachelors 302', kind: 'flat' })).toBe('flat');
+    expect(typeOf({ name: 'Goa' })).toBe('trip');
+  });
+  it('picks a picture only when the name would mislead', () => {
+    expect(sceneFor('flat', 'Bachelors 302')).toBe('home');
+    expect(sceneFor('flat', 'Goa house')).toBe('home');
+    expect(sceneFor('flat', 'Pune flat')).toBeUndefined();
+    expect(sceneFor('trip', 'Family trip')).toBe('road');
+    expect(sceneFor('trip', 'Goa')).toBeUndefined();
+  });
 });

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { clearInvites } from '../lib/contacts.js';
 import { money } from '../lib/format.js';
-import { SCENES, sceneLabel, sceneOf } from '../lib/scenes.js';
-import { Dialog, Field, Key, Pictures, useApp } from './ui.jsx';
+import { SCENES, TYPES, sceneLabel, sceneOf, typeOf } from '../lib/scenes.js';
+import { Dialog, Field, Key, KeyBank, Pictures, useApp } from './ui.jsx';
 import DeleteKey from './DeleteKey.jsx';
 import { Backdrop } from './Scene.jsx';
 import { useContacts } from './useContacts.js';
@@ -12,7 +12,8 @@ export default function GroupDialog({ group, me, bal, onClose }) {
   const { docs } = useContacts();
   const was = group.scene ?? 'auto';
   // As they were when this opened: saving one mustn't undo what someone else has changed about the other since.
-  const [first] = useState({ name: group.name, scene: was });
+  const [first] = useState({ name: group.name, scene: was, kind: typeOf(group) });
+  const [kind, setKind] = useState(first.kind);
   const [newName, setNewName] = useState(first.name);
   const [scene, setScene] = useState(first.scene);
 
@@ -21,6 +22,7 @@ export default function GroupDialog({ group, me, bal, onClose }) {
     const name = newName.trim();
     if (name !== first.name && name !== group.name) store.renameGroup(group.id, name, group.name).catch(fail);
     if (scene !== first.scene && scene !== was) store.setScene(group.id, scene, was).catch(fail);
+    if (kind !== first.kind && kind !== typeOf(group)) store.setKind(group.id, kind, typeOf(group)).catch(fail);
     onClose();
   };
   const remove = async () => {
@@ -53,6 +55,7 @@ export default function GroupDialog({ group, me, bal, onClose }) {
         <Field label="Group name">
           <input value={newName} onChange={(e) => setNewName(e.target.value)} maxLength={60} required pattern=".*\S.*" />
         </Field>
+        <KeyBank label="What is it for?" name="kind" options={TYPES} value={kind} onChange={setKind} />
         <Pictures label="Scene inside this group" name="scene" value={scene} onChange={setScene}
           options={['auto', 'none', ...Object.keys(SCENES)].map((id) => [id, sceneLabel(id), (
             <Backdrop scene={sceneOf({ scene: id, name: newName })} />

@@ -72,11 +72,13 @@ function useRolling(target) {
   return shown;
 }
 
-export function Display({ cents, currency }) {
+/** `mates` are the people counted as one with you. */
+export function Display({ cents, currency, mates }) {
   const { soft } = useApp();
   const shown = useRolling(cents);
   const text = (v) => (soft ? money(Math.abs(v), currency) : (Math.abs(v) / 100).toFixed(2));
-  const caption = cents > 0 ? 'You are owed' : cents < 0 ? 'You owe' : 'All settled up';
+  const you = mates ? `You and ${mates}` : 'You';
+  const caption = cents > 0 ? `${you} are owed` : cents < 0 ? `${you} owe` : 'All settled up';
   return (
     <div className={`display ${cents < 0 ? 'owing' : ''}`}>
       <p>{caption}<span className="sr-only"> {money(Math.abs(cents), currency)}</span></p>

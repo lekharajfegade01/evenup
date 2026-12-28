@@ -99,6 +99,8 @@ export function createFirebaseStore(config) {
       save(gid, { kind: 'units', names }, (batch, ref) => batch.update(ref, { units })),
     setBills: (gid, bills, names) =>
       save(gid, { kind: 'bills', names }, (batch, ref) => batch.update(ref, { bills })),
+    setKind: (gid, kind, was) =>
+      save(gid, { kind: 'type', name: kind, was }, (batch, ref) => batch.update(ref, { kind })),
     renameGroup: (gid, name, was) =>
       save(gid, { kind: 'renamed', name, was }, (batch, ref) => batch.update(ref, { name })),
     setScene: (gid, scene, was) =>

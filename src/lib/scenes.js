@@ -32,6 +32,19 @@ const guessScene = (name) => PICKS.find(([, words]) => words.test(name))?.[0] ??
 export const sceneOf = ({ scene, name }) =>
   (scene === 'none' ? null : Object.hasOwn(SCENES, scene ?? '') ? scene : guessScene(name));
 
+/** A group is a trip or event, or a flat whose money is shown month by month. */
+export const TYPES = [['trip', 'Trip or event'], ['flat', 'Monthly (flat)']];
+
+/** What was chosen for the group. Groups made before there was a choice go by their picture. */
+export const typeOf = (group) => (TYPES.some(([id]) => id === group.kind) ? group.kind : sceneOf(group) === 'home' ? 'flat' : 'trip');
+
+/** A picture for a new group, only where the one its name picks would not suit what was chosen. */
+export function sceneFor(kind, name) {
+  const guess = guessScene(name);
+  if (kind === 'flat') return guess === 'home' ? undefined : 'home';
+  return guess === 'home' ? 'road' : undefined;
+}
+
 /** How a saved choice reads; a group without one matches its name. */
 export const sceneLabel = (scene) => SCENES[scene] ?? (scene === 'none' ? 'None' : 'Match the name');
 

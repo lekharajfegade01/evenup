@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useState, useSyncExternalStore
 import { stored } from './lib/browser.js';
 import { isDemo, loadStore } from './lib/store.js';
 import { endSplash } from './lib/splash.js';
+import { applyLogo, logoFiles, LOGOS, savedLogo } from './lib/logo.js';
 import { applyTheme, FAMILIES, lookOf, savedColors, savedTheme, THEMES } from './lib/theme.js';
 import { AppContext, Dialog, Key, Notice, Pictures, Waiting } from './components/ui.jsx';
 import { Broken } from './components/Broken.jsx';
@@ -44,6 +45,9 @@ export default function App() {
   const [theme, setTheme] = useState(savedTheme);
   const [themes, setThemes] = useState(false);
   const [colors, setColors] = useState(savedColors);
+  const [logo, setLogo] = useState(savedLogo);
+  useLayoutEffect(() => applyLogo(logo), [logo]);
+  const pickLogo = (id) => { stored(() => localStorage.setItem('logo', id)); setLogo(id); };
   const { soft = false, dark = false } = lookOf(theme, colors);
   useLayoutEffect(() => applyTheme(lookOf(theme, colors)), [theme, colors]);
   const paint = (part, color) => {
@@ -111,7 +115,7 @@ export default function App() {
   return (
     <AppContext.Provider value={{ store, user, notice, say, fail, soft, dark, openProfile: isDemo ? null : () => setProfile(true) }}>
       <header className="topbar">
-        <a href="#/" className="nameplate"><img src="./icon.svg" alt="" width="26" height="26" />EvenUp</a>
+        <a href="#/" className="nameplate"><img src={logoFiles(logo).icon} alt="" width="26" height="26" />EvenUp</a>
         <Key small onClick={() => setThemes(true)}>Theme</Key>
         {user && !isDemo && <Key small className="profile-key" onClick={() => setProfile(true)}>Profile</Key>}
       </header>
@@ -146,6 +150,9 @@ export default function App() {
             </fieldset>
           )}
           <p className="hint note">Saved on this device only. Your friends keep their own. The picture inside a group is separate: change it with Edit group.</p>
+          <Pictures label="Logo" name="logo" value={logo} onChange={pickLogo}
+            options={Object.entries(LOGOS).map(([id, text]) => [id, text, <img src={logoFiles(id).icon} alt="" width="100%" />])} />
+          <p className="hint note">An icon already on your home screen doesn't change. Remove it and add EvenUp again.</p>
         </Dialog>
       )}
       {profile && user && (

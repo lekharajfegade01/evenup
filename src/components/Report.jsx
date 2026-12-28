@@ -4,6 +4,7 @@ import { byCategory } from '../lib/analysis.js';
 import { byDay } from '../lib/days.js';
 import { CATEGORIES, categoryOf } from '../lib/categories.js';
 import { listNames } from '../lib/names.js';
+import { makesOwnPdf, reportPdf } from '../lib/pdf.js';
 import { summaryText, toCsv } from '../lib/share.js';
 import { unitList } from '../lib/units.js';
 import { CategoryBars } from './Bars.jsx';
@@ -11,7 +12,7 @@ import { Key, Screws } from './ui.jsx';
 import Scene from './Scene.jsx';
 import SplitChart from './SplitChart.jsx';
 
-/** Read-only summary of a group, laid out to be saved as a PDF from the browser's print window. */
+/** Read-only summary of a group, to be saved as a PDF: from the browser's print window, or on an iPhone as a file the app writes. */
 export default function Report({ group, bal, plan, people, rows, together, net }) {
   // The report gets passed around, so it uses real names instead of "You".
   const name = (id) => group.members[id]?.name ?? 'Former member';
@@ -32,11 +33,14 @@ export default function Report({ group, bal, plan, people, rows, together, net }
   const stands = (v) => (v > 0 ? `gets ${cash(v)}` : v < 0 ? `owes ${cash(-v)}` : 'settled');
   const facts = { group, bal, plan, people, rows, name, together, net };
   const whatsapp = () => window.open(`https://wa.me/?text=${encodeURIComponent(summaryText(facts))}`, '_blank', 'noopener');
-  const download = () => {
-    const url = URL.createObjectURL(new Blob([toCsv(facts)], { type: 'text/csv;charset=utf-8' }));
-    Object.assign(document.createElement('a'), { href: url, download: `${group.name.replace(/[\\/:*?"<>|]/g, ' ').trim()} expenses.csv` }).click();
+  const fileName = group.name.replace(/[\\/:*?"<>|]/g, ' ').trim();
+  const give = (blob, name) => {
+    const url = URL.createObjectURL(blob);
+    Object.assign(document.createElement('a'), { href: url, download: name }).click();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
   };
+  const download = () => give(new Blob([toCsv(facts)], { type: 'text/csv;charset=utf-8' }), `${fileName} expenses.csv`);
+  const pdf = () => (makesOwnPdf() ? give(reportPdf(facts), `${fileName} report.pdf`) : window.print());
 
   const first = history[0]?.date;
   const last = history.at(-1)?.date;
@@ -48,7 +52,7 @@ export default function Report({ group, bal, plan, people, rows, together, net }
         <Key onClick={() => { location.hash = `#/g/${group.id}`; }}>Back</Key>
         <Key className="whatsapp" onClick={whatsapp}>WhatsApp</Key>
         <Key onClick={download}>Download for Excel</Key>
-        <Key primary onClick={() => window.print()}>Save as PDF</Key>
+        <Key primary onClick={pdf}>Save as PDF</Key>
       </div>
 
       <header className="machine">

@@ -122,7 +122,9 @@ export default function ExpenseDialog({ group, me, name, entry, onAdded, onClose
         <Field label="Paid by">
           <select value={paidBy} onChange={(e) => setPaidBy(e.target.value)}>
             {ids.map((id) => <option key={id} value={id}>{name(id)}</option>)}
-            {ids.length > 1 && <option value={SEVERAL}>2 or more people</option>}
+            {ids.length > 1 && (
+              <option value={SEVERAL}>{ids.length > 2 ? '2 or more people' : ids.includes(me) ? 'Both of us' : 'Both of them'}</option>
+            )}
           </select>
         </Field>
         {several && (

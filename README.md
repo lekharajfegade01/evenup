@@ -35,6 +35,7 @@ Needs Node.js 22.12 or newer.
 npm install
 npm run dev     # local site
 npm test        # checks the sums and other logic
+npm run test:rules   # checks firestore.rules in a local emulator; needs Java 25 or newer
 ```
 
 ## How it works

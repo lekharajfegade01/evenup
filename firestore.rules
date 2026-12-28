@@ -15,35 +15,97 @@ service cloud.firestore {
 
       function isRemoved() { return uid() in resource.data.get('removedUids', []); }
 
+      // Each save changes at most one person in the group. These are that person before and after.
+      // Rules can't name the changed key, so it is found by its value.
+      function changed() { return request.resource.data.members.diff(resource.data.members).affectedKeys(); }
+      function was() { return resource.data.members.values().removeAll(request.resource.data.members.values())[0]; }
+      function now() { return request.resource.data.members.values().removeAll(resource.data.members.values())[0]; }
+      function grew() { return request.resource.data.members.size() - resource.data.members.size(); }
+      function isName(n) { return n is string && n.size() > 0 && n.size() <= 40; }
+
       // Someone with the invite link adds only themselves, as a new member or by
       // taking a name nobody has claimed yet.
       function isJoining() {
         let mid = request.resource.data.lastJoin;
         let before = resource.data.members;
-        let after = request.resource.data.members;
         return !(uid() in resource.data.memberUids) && !isRemoved()
           && request.resource.data.diff(resource.data).affectedKeys()
                .hasOnly(['members', 'memberUids', 'lastJoin'])
           && request.resource.data.memberUids == resource.data.memberUids.concat([uid()])
-          && after.diff(before).affectedKeys().hasOnly([mid])
-          && after[mid].uid == uid()
-          && (!(mid in before) || before[mid].uid == null);
+          && changed().hasOnly([mid]) && isClaim(request.resource.data.members[mid], mid);
+      }
+
+      function isClaim(me, mid) {
+        let before = resource.data.members;
+        return me.uid == uid() && me.keys().hasOnly(['name', 'uid', 'at']) && isName(me.name)
+          && (!(mid in before)
+              || (before[mid].uid == null && !('removed' in before[mid]) && me.name == before[mid].name));
+      }
+
+      // A new name, not claimed by anyone's account.
+      function isAdded(p) {
+        return p.keys().hasOnly(['name', 'uid', 'at']) && p.uid == null && isName(p.name);
+      }
+
+      // Only the name changes. Someone who has joined is renamed by themselves or the person in charge.
+      function isRenamed(old, p) {
+        return p.diff(old).affectedKeys().hasOnly(['name']) && isName(p.name)
+          && (old.uid == null || old.uid == uid() || uid() == resource.data.createdBy);
+      }
+
+      // A name nobody has claimed can be marked as removed, and brought back.
+      function isMarked(old, p) {
+        return old.uid == null && p.uid == null && p.name == old.name && p.get('at', null) == old.get('at', null)
+          && p.keys().hasOnly(['name', 'uid', 'at', 'removed'])
+          && (!('removed' in old) ? p.get('removed', null) == true : old.removed == true && !('removed' in p));
+      }
+
+      function isChanged(old, p) { return isRenamed(old, p) || isMarked(old, p); }
+
+      // ...or taken off the list altogether.
+      function isDeleted(old) { return old.uid == null && !('removed' in old); }
+
+      function isOnePersonEdit() {
+        return changed().size() == 1
+          && (grew() == 1 ? isAdded(now())
+              : grew() == 0 ? isChanged(was(), now())
+              : grew() == -1 && isDeleted(was()));
       }
 
       function isMemberEdit() {
         return uid() in resource.data.memberUids
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'scene', 'members']);
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'scene', 'members'])
+          && (changed().size() == 0 || isOnePersonEdit());
       }
 
-      // Whoever made the group can take people out, or let them back in with the link.
-      // Nobody can be put into memberUids this way.
+      // Whoever made the group can take out someone who has joined: they lose access and the link stops working.
+      function isRemoving(old, p) {
+        let gone = old.uid;
+        return gone != null && gone != uid()
+          && p.uid == null && p.name == old.name && p.removed == gone
+          && p.keys().hasOnly(['name', 'uid', 'at', 'removed'])
+          && request.resource.data.memberUids == resource.data.memberUids.removeAll([gone])
+          && request.resource.data.removedUids.toSet() == resource.data.get('removedUids', []).toSet().union([gone].toSet());
+      }
+
+      // ...and can let back in someone who left or was removed.
+      function isRestoring(old, p) {
+        let back = old.removed;
+        return old.uid == null && back is string
+          && p.uid == null && p.name == old.name && p.keys().hasOnly(['name', 'uid', 'at'])
+          && request.resource.data.memberUids == resource.data.memberUids
+          && request.resource.data.removedUids == resource.data.get('removedUids', []).removeAll([back]);
+      }
+
+      function isOwnerChange(old, p) { return isRemoving(old, p) || isRestoring(old, p); }
+
+      // Nobody can be put into memberUids this way, and nobody's account can be moved to another name.
       function isOwnerEdit() {
         return uid() == resource.data.createdBy
           && request.resource.data.diff(resource.data).affectedKeys()
-               .hasOnly(['name', 'scene', 'members', 'memberUids', 'removedUids'])
-          && uid() in request.resource.data.memberUids
-          && resource.data.memberUids.hasAll(request.resource.data.memberUids)
-          && request.resource.data.get('removedUids', []) is list;
+               .hasOnly(['members', 'memberUids', 'removedUids'])
+          && changed().size() == 1 && grew() == 0
+          && isOwnerChange(was(), now());
       }
 
       // Anyone can leave: they take out only themselves. Whoever is in charge has to hand the
@@ -81,21 +143,40 @@ service cloud.firestore {
       function isMember() { return request.auth != null && uid() in group().memberUids; }
 
       match /entries/{eid} {
+        // Rules have no loops, so the parts of a bill are added one by one, up to the 50 a group can hold.
+        // The list is filled out with zeros so that every place can be read.
+        function sumTen(t) { return t[0] + t[1] + t[2] + t[3] + t[4] + t[5] + t[6] + t[7] + t[8] + t[9]; }
+        function noneBelow(t) {
+          return t[0] >= 0 && t[1] >= 0 && t[2] >= 0 && t[3] >= 0 && t[4] >= 0
+            && t[5] >= 0 && t[6] >= 0 && t[7] >= 0 && t[8] >= 0 && t[9] >= 0;
+        }
+        // Whole numbers that together make the bill's amount. Amounts below zero are refused for up to 20 people:
+        // looking for them in longer lists would be more than rules are allowed to work out.
+        function addsUp(parts, amount) {
+          let n = parts.size();
+          let v = parts.values().concat([0,0,0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0,0,0,
+                                         0,0,0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0,0,0]);
+          let total = sumTen(v[0:10]) + (n > 10 ? sumTen(v[10:20]) : 0) + (n > 20 ? sumTen(v[20:30]) : 0)
+            + (n > 30 ? sumTen(v[30:40]) : 0) + (n > 40 ? sumTen(v[40:50]) : 0);
+          return n <= 50 && total is int && total == amount
+            && (n > 20 || (noneBelow(v[0:10]) && (n <= 10 || noneBelow(v[10:20]))));
+        }
+
         // `payers` is there only when several people paid one bill.
         function validEntry(e) {
           return e.keys().hasOnly(['type', 'desc', 'amount', 'paidBy', 'payers', 'payersPct', 'mode', 'splits', 'pct',
                                    'shares', 'category', 'photo', 'date', 'createdAt', 'createdBy'])
             && e.type in ['expense', 'payment']
             && e.desc is string && e.desc.size() <= 80
-            && e.amount is int && e.amount > 0
-            && e.splits is map && e.splits.size() > 0
+            && e.amount is int && e.amount > 0 && e.amount < 100000000000
+            && e.splits is map && e.splits.size() > 0 && addsUp(e.splits, e.amount)
             && e.date is string && e.date.size() == 10
             && e.createdAt is int
             && e.paidBy in group().members
             && (!('category' in e) || (e.category is string && e.category.size() <= 20))
             && (!('photo' in e) || e.photo is int)
             && (!('payers' in e) || (e.payers is map && e.payers.size() > 1 && e.paidBy in e.payers
-                                     && group().members.keys().hasAll(e.payers.keys())))
+                                     && group().members.keys().hasAll(e.payers.keys()) && addsUp(e.payers, e.amount)))
             && group().members.keys().hasAll(e.splits.keys());
         }
 

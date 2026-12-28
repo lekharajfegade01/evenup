@@ -667,6 +667,7 @@ html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: stable; } /* the pa
 .month-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 14px; }
 .month-nav h2, .receipt .month-nav h2 { font-size: 1.1rem; font-weight: 600; text-align: center; border: 0; padding: 0; }
 .month h3 { margin-top: 22px; padding-bottom: 6px; border-bottom: 1px solid color-mix(in srgb, currentColor 35%, transparent); font-size: 1rem; font-weight: 600; }
+.who { border: 0; background: none; padding: 8px 0; font: inherit; color: inherit; text-align: left; cursor: pointer; width: 100%; }
 .month-title { border: 0; background: none; padding: 4px 0; white-space: nowrap; font: inherit; color: inherit; cursor: pointer; }
 .calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; text-align: center; }
 .calendar > b { font-size: 0.8rem; }

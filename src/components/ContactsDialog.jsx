@@ -53,7 +53,11 @@ export default function ContactsDialog({ contacts, onSaved, onClose }) {
             <li key={c.key}>
               <div>
                 {!isDemo && <GoogleMark on={!!c.uid} />}
-                <span>{c.name}</span>
+                <span>
+                  <button type="button" className="who" aria-expanded={open.key === c.key} onClick={() => setOpen(open.key === c.key ? {} : { key: c.key })}>
+                    {c.name} <span aria-hidden="true">{open.key === c.key ? '▾' : '▸'}</span>
+                  </button>
+                </span>
                 {!c.uid && !isDemo && (
                   <Key small aria-label={`Invite ${c.name}`} aria-expanded={open.key === c.key && open.what === 'invite'} onClick={() => invite(c)}>Invite</Key>
                 )}
@@ -61,14 +65,14 @@ export default function ContactsDialog({ contacts, onSaved, onClose }) {
                   <Key small aria-label={`Edit ${c.name}`} aria-expanded={open.key === c.key && open.what === 'edit'} onClick={() => toggle(c.key, 'edit')}>Edit</Key>
                 )}
               </div>
-              <div className="about">
+              {open.key === c.key && <div className="about">
                 {added(c.at) && <p className="since">{added(c.at)}</p>}
                 {c.groups.length > 0 ? (
                   <ul aria-label={`Groups with ${c.name}`}>
                     {c.groups.map((g) => <li key={g.id}>{line(g.name, added(g.at), !isDemo && !g.joined && (g.declined ? 'said no' : 'not joined yet'))}</li>)}
                   </ul>
                 ) : <p>No groups yet</p>}
-              </div>
+              </div>}
               {open.key === c.key && open.what === 'invite' && !c.uid && c.id && (
                 <div className="row-form">
                   <InviteLink link={`${location.href.split('#')[0]}#/friend/${c.id}`}

@@ -675,3 +675,7 @@ html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: stable; } /* the pa
 /* People counted as one, shown in one box. */
 .as-one { margin-top: 14px; padding: 0 10px 4px; border: 2px solid color-mix(in srgb, currentColor 45%, transparent); border-radius: 14px; }
 .as-one-sum { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0; font-weight: 600; }
+
+/* The sums have no picture, so no narrow first column for one: names went there a letter at a time. */
+.workings li { grid-template-columns: minmax(0, 1fr) auto; }
+.workings li > p { grid-column: 1 / -1; }

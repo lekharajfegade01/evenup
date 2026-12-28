@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { balances, parseAmount, toInput } from '../lib/money.js';
+import { balances, parseAmount, toInput, typedAmount } from '../lib/money.js';
 import { settle, unitsOf } from '../lib/units.js';
 import { today } from '../lib/format.js';
 import { isSame } from '../lib/activity.js';
@@ -58,7 +58,7 @@ export default function PaymentDialog({ group, me, name, bal, entries, entry, pr
         </div>
         <Field label={`Amount (${group.currency})`}>
           <input className="amount" inputMode="decimal" autoComplete="off" value={amountText} required
-            onChange={(e) => setAmountText(e.target.value)} placeholder="0.00" />
+            onChange={(e) => setAmountText(typedAmount(e.target.value, amountText))} placeholder="0.00" />
         </Field>
         <Field label="Date">
           <input type="date" value={date} onChange={(e) => setDate(e.target.value)} min="2000-01-01" max="2099-12-31" required />

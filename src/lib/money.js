@@ -11,6 +11,15 @@ export function parseAmount(text) {
   return Number(whole || 0) * 100 + Number(frac.padEnd(2, '0'));
 }
 
+/**
+ * What a number box may hold while it's being typed in: digits, commas and one point with up to 2 decimals.
+ * Letters and signs are dropped, also from what is pasted. Anything else leaves the box as it was.
+ */
+export function typedAmount(text, before = '') {
+  const clean = String(text).replace(/[^\d.,]/g, '');
+  return /^\d{0,9}(\.\d{0,2})?$/.test(clean.replace(/,/g, '')) ? clean : before;
+}
+
 export const toInput = (cents) => (cents % 100 ? (cents / 100).toFixed(2) : String(cents / 100));
 
 export const sum = (obj) => Object.values(obj).reduce((a, b) => a + b, 0);

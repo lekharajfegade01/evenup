@@ -2,13 +2,11 @@ import { useState } from 'react';
 import { emojiFor } from '../lib/categories.js';
 import { shortDate } from '../lib/format.js';
 import { paidOf } from '../lib/money.js';
-import { asOne } from '../lib/units.js';
 import { payerNames } from '../lib/names.js';
 import { Display, Key } from './ui.jsx';
 import Debts from './Debts.jsx';
 import History, { PaymentSide } from './History.jsx';
 import Scene from './Scene.jsx';
-import SplitChart from './SplitChart.jsx';
 import TabBar, { Icon } from './TabBar.jsx';
 import Month from './Month.jsx';
 
@@ -54,16 +52,8 @@ export default function SoftGroup({ group, view, me, name, side, withMe, cash, a
       <section className="soft-history" aria-label="History">
         {flat ? <Month {...{ group, mine, name, cash, setOpen, onLog }} rows={view.rows}>{card}</Month>
           : <History rows={view.rows} plan={view.plan} cash={cash} onLog={onLog}>{card}</History>}
-        {flat && view.rows.some((e) => e.type === 'expense') && <Key small className="explain" onClick={analyse}>See the analysis</Key>}
+        {view.rows.some((e) => e.type === 'expense') && <Key small className="explain" onClick={analyse}>See the analysis</Key>}
       </section>
-
-      {!flat && view.rows.some((e) => e.type === 'expense') && (
-        <section className="soft-chart">
-          <h2>Split chart</h2>
-          <SplitChart people={asOne(view.people, view.together)} name={side} cash={cash} />
-          <Key small className="explain" onClick={analyse}>See the analysis</Key>
-        </section>
-      )}
 
       <TabBar group={group} addLabel="Add expense" onAdd={add} onPeople={people}
         onActivity={() => setOpen({ kind: 'activity' })} hasReport={view.rows.length > 0} />

@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { parseAmount, splitEqual, splitParts, sum, toInput } from '../lib/money.js';
-import { money, today } from '../lib/format.js';
+import { parseAmount, splitEqual, splitParts, sum, toInput, typedAmount } from '../lib/money.js';
+import { money, shortDate, today } from '../lib/format.js';
 import { isSame } from '../lib/activity.js';
 import { CATEGORIES, guessCategory } from '../lib/categories.js';
 import { Dialog, Field, Key, KeyBank, useApp } from './ui.jsx';
@@ -52,6 +52,9 @@ export default function ExpenseDialog({ group, me, name, entry, preset, onAdded,
     shares: from?.shares ? inputs(from.shares) : Object.fromEntries(ids.map((id) => [id, '1'])),
   }));
 
+  // A new expense asks only what it was and how much. The rest opens on a tap, or by itself where it isn't the usual.
+  const [more, setMore] = useState(() => Boolean(entry || from?.payers || (from && from.mode !== 'equal')) || !ids.some((id) => included.has(id)));
+
   const amount = parseAmount(amountText);
   const cash = (v) => money(v, group.currency);
   const several = paidBy === SEVERAL;
@@ -95,6 +98,13 @@ export default function ExpenseDialog({ group, me, name, entry, preset, onAdded,
     onClose();
   };
 
+  const sharing = ids.filter((id) => included.has(id)).length;
+  const usual = [
+    `Paid by ${paidBy === me ? 'you' : name(paidBy)}`,
+    sharing === ids.length ? 'split equally' : `split equally between ${sharing}`,
+    date === today() ? 'today' : shortDate(date),
+  ].join(', ');
+
   const toggle = (id) => {
     const next = new Set(included);
     if (!next.delete(id)) next.add(id);
@@ -106,11 +116,17 @@ export default function ExpenseDialog({ group, me, name, entry, preset, onAdded,
       <form onSubmit={save}>
         <Field label={`Amount (${group.currency})`}>
           <input className="amount" inputMode="decimal" autoComplete="off" value={amountText} required
-            onChange={(e) => setAmountText(e.target.value)} placeholder="0.00" autoFocus={!entry} />
+            onChange={(e) => setAmountText(typedAmount(e.target.value, amountText))} placeholder="0.00" autoFocus={!entry} />
         </Field>
         <Field label="What was it for?">
           <input value={desc} onChange={(e) => setDesc(e.target.value)} maxLength={80} required pattern=".*\S.*" placeholder="Dinner" />
         </Field>
+        {!more ? (
+          <>
+            <button type="button" className="usual" aria-expanded="false" onClick={() => setMore(true)}><span>{usual}</span><b>Change</b></button>
+            <p className={`hint ${split.parts ? 'ok' : ''}`} role="status">{split.hint}</p>
+          </>
+        ) : (<>
         <div className="pair">
           <Field label="Category">
             <select value={picked ?? guessCategory(desc)} onChange={(e) => setPicked(e.target.value)}>
@@ -159,6 +175,7 @@ export default function ExpenseDialog({ group, me, name, entry, preset, onAdded,
           )}
           <p className={`hint ${split.parts ? 'ok' : ''}`} role="status">{split.hint}</p>
         </section>
+        </>)}
 
         <BillPhoto gid={group.id} entry={entry} draft={photo} onChange={setPhoto} />
 
@@ -179,7 +196,7 @@ function Amounts({ ids, name, cash, mode, currency, parts, typed, onType }) {
             <span>{name(id)}{mode !== 'exact' && parts?.[id] > 0 && <small>{cash(parts[id])}</small>}</span>
             <span className="slot short">
               <input inputMode="decimal" autoComplete="off" value={typed[id] ?? ''} placeholder="0"
-                onChange={(e) => onType({ ...typed, [id]: e.target.value })} />
+                onChange={(e) => onType({ ...typed, [id]: typedAmount(e.target.value, typed[id]) })} />
             </span>
             <span className="unit">{{ exact: currency, percent: '%', shares: '×' }[mode]}</span>
           </label>

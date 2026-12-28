@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { billsOf } from '../lib/month.js';
-import { parseAmount, toInput } from '../lib/money.js';
+import { parseAmount, toInput, typedAmount } from '../lib/money.js';
 import { newId } from '../lib/store.js';
 import { Dialog, Field, Key, useApp } from './ui.jsx';
 
@@ -36,7 +36,7 @@ export default function BillsDialog({ group, cash, onClose }) {
               <input value={line.name} onChange={(e) => set(line.id, { name: e.target.value })} maxLength={40} placeholder="Rent" />
             </Field>
             <Field label="Amount">
-              <input value={line.amount} onChange={(e) => set(line.id, { amount: e.target.value })} inputMode="decimal" />
+              <input value={line.amount} onChange={(e) => set(line.id, { amount: typedAmount(e.target.value, line.amount) })} inputMode="decimal" />
             </Field>
             <Key small aria-label={`Remove ${line.name || `bill ${i + 1}`}`} onClick={() => setLines(lines.filter((l) => l.id !== line.id))}>✕</Key>
           </fieldset>

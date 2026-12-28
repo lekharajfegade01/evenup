@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { balances, isEven, parseAmount, personTotals, settlePlan, splitEqual, splitParts, sum, toInput } from './money.js';
+import { balances, isEven, parseAmount, personTotals, settlePlan, splitEqual, splitParts, sum, toInput, typedAmount } from './money.js';
 
 const apply = (bal, plan) => {
   const out = { ...bal };
@@ -99,4 +99,15 @@ it('knows when everyone is settled up', () => {
   expect(isEven([])).toBe(true);
   expect(isEven([dinner, pay('b')])).toBe(false);
   expect(isEven([dinner, pay('b'), pay('c')])).toBe(true);
+});
+
+it('lets only numbers be typed into a number box', () => {
+  expect(typedAmount('12a', '12')).toBe('12');
+  expect(typedAmount('abc')).toBe('');
+  expect(typedAmount('-5e3')).toBe('53');
+  expect(typedAmount('₹1,500.50')).toBe('1,500.50');
+  expect(typedAmount('1.2.', '1.2')).toBe('1.2');
+  expect(typedAmount('1.234', '1.23')).toBe('1.23');
+  expect(typedAmount('12,5')).toBe('12,5');
+  expect(typedAmount('')).toBe('');
 });

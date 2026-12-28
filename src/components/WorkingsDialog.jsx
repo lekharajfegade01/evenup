@@ -1,11 +1,12 @@
 import { shortDate } from '../lib/format.js';
 import { balances, paidOf, settlePlan } from '../lib/money.js';
 import { payerNames } from '../lib/names.js';
-import { unitList } from '../lib/units.js';
+import { asOne, unitList } from '../lib/units.js';
 import { Dialog } from './ui.jsx';
+import SplitChart from './SplitChart.jsx';
 
 /** Shows the sums behind "Who pays whom": each person's total, item by item, then the payments that clear them. */
-export default function WorkingsDialog({ view, name, side, cash, onClose }) {
+export default function WorkingsDialog({ view, name, side, cash, chart, onClose }) {
   const { bal, plan, people, rows, together, net } = view;
   const units = unitList(together);
   const signed = (v) => (v ? `${v > 0 ? '+' : '−'}${cash(Math.abs(v))}` : cash(0));
@@ -69,6 +70,13 @@ export default function WorkingsDialog({ view, name, side, cash, onClose }) {
             After {plan.length === 1 ? 'this payment' : `these ${plan.length} payments`}, everyone is settled.
             {!anyPayment && oneByOne > plan.length && ` Paying back each bill separately would take ${oneByOne}.`}
           </p>
+        </>
+      )}
+
+      {chart && rows.some((e) => e.type === 'expense') && (
+        <>
+          <h3 className="list-head">Split chart</h3>
+          <SplitChart people={asOne(people, together)} name={side} cash={cash} />
         </>
       )}
     </Dialog>

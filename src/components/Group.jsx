@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { balances, paidOf, personTotals } from '../lib/money.js';
-import { asOne, settle, unitsOf } from '../lib/units.js';
+import { settle, unitsOf } from '../lib/units.js';
 import { money, shortDate } from '../lib/format.js';
 import { asYou, listNames, payerNames } from '../lib/names.js';
 import { Display, Key, Screws, Waiting, useApp } from './ui.jsx';
@@ -17,7 +17,6 @@ import Debts from './Debts.jsx';
 import History, { PaymentSide } from './History.jsx';
 import SoftGroup from './SoftGroup.jsx';
 import Report from './Report.jsx';
-import SplitChart from './SplitChart.jsx';
 import Scene from './Scene.jsx';
 import Month from './Month.jsx';
 import BillsDialog from './BillsDialog.jsx';
@@ -27,6 +26,7 @@ export default function Group({ gid, report }) {
   const { store, user, fail, soft } = useApp();
   const [group, setGroup] = useState(undefined);
   const [entries, setEntries] = useState(null);
+  const [more, setMore] = useState(false); // the keys used less often
   const [coins, setCoins] = useState(null); // what was just added, while its animation plays
   const [open, setOpen] = useState(null); // { kind: 'expense' | 'payment' | 'people' | 'group' | 'activity' | 'workings' | 'photo', ...props }
 
@@ -88,7 +88,7 @@ export default function Group({ gid, report }) {
       {open?.kind === 'photo' && <PhotoDialog gid={gid} entry={entry} onClose={shared.onClose} />}
       {open?.kind === 'people' && <PeopleDialog {...shared} entries={entries} together={view.together} net={view.net} />}
       {open?.kind === 'group' && <GroupDialog {...shared} bal={view.net} />}
-      {open?.kind === 'workings' && <WorkingsDialog {...{ view, name, side, cash }} onClose={shared.onClose} />}
+      {open?.kind === 'workings' && <WorkingsDialog {...{ view, name, side, cash }} chart={typeOf(group) !== 'flat'} onClose={shared.onClose} />}
       {open?.kind === 'activity' && <ActivityDialog group={group} entries={entries} cash={cash} topic={open.topic} onClose={shared.onClose} />}
       <div className="coins-area" role="status">{coins && <Coins key={coins.at} {...coins} currency={group.currency} onEnd={() => setCoins(null)} />}</div>
     </>
@@ -120,24 +120,20 @@ export default function Group({ gid, report }) {
         <div className="keypad">
           <Key primary className="big" onClick={() => setOpen({ kind: 'expense' })}>Add expense</Key>
           <Key onClick={() => setOpen({ kind: 'payment' })} disabled={alone}>Settle up</Key>
+          <Key aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Less' : 'More'}</Key>
+          {more && (<>
           <Key onClick={() => setOpen({ kind: 'people' })}>People</Key>
           <Key onClick={() => setOpen({ kind: 'activity' })}>Activity</Key>
           <Key onClick={() => { location.hash = `#/report/${gid}`; }} disabled={!view.rows.length}>Full report</Key>
           <Key onClick={() => { location.hash = `#/analysis/${gid}`; }} disabled={!view.rows.some((e) => e.type === 'expense')}>Analysis</Key>
           <Key onClick={() => setOpen({ kind: 'group' })}>Edit group</Key>
+          </>)}
         </div>
 
         <h2 className="engraved small">Who pays whom</h2>
         <Debts group={group} plan={view.plan} together={view.together} withMe={withMe} name={side} cash={cash} alone={alone}
           onPay={(preset) => setOpen({ kind: 'payment', preset })}
           onExplain={view.rows.length ? () => setOpen({ kind: 'workings' }) : null} />
-
-        {!flat && view.rows.some((e) => e.type === 'expense') && (
-          <>
-            <h2 className="engraved small">Split chart</h2>
-            <SplitChart people={asOne(view.people, view.together)} name={side} cash={cash} />
-          </>
-        )}
       </section>
 
       <section className="printer" aria-label="History">

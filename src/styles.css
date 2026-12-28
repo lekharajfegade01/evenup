@@ -684,3 +684,7 @@ html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: stable; } /* the pa
 /* A newer version has been published while this one was open. */
 .update { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; margin: 0 0 16px; padding: 10px 14px; border-radius: 10px; background: var(--amber-hi); color: #16302f; font-weight: 600; }
 @media print { .update { display: none; } }
+
+/* The usual way an expense is split, in one line; a tap opens the rest. */
+.usual { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; margin: 0; padding: 12px 14px; border: 1px dashed currentColor; border-radius: 10px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.usual b { flex: none; text-decoration: underline; text-underline-offset: 3px; }

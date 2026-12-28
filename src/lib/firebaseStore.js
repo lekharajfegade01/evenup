@@ -7,6 +7,9 @@ import {
 import { stored } from './browser.js';
 
 export function createFirebaseStore(config) {
+  // The database shuts itself down when the page is left. An iPhone can bring the same page back afterwards, say when
+  // a downloaded file is closed, and then nothing loads until the page is loaded again. Without a connection it can't be.
+  window.addEventListener('pageshow', (e) => { if (e.persisted && navigator.onLine) location.reload(); });
   const app = initializeApp(config);
   const auth = getAuth(app);
   // Keeps a copy on the device, so the app opens and accepts expenses without a connection.

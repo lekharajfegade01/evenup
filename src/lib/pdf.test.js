@@ -10,9 +10,11 @@ const facts = { group: { name: 'Goa', currency: 'INR' }, bal, plan: settlePlan(b
 describe('the PDF file', () => {
   it('holds the same sums as the report on screen', () => {
     const parts = reportParts(facts);
-    expect(parts[0]).toEqual({ type: 'title', left: 'Goa' });
+    expect(parts[0]).toMatchObject({ type: 'title', left: 'Goa' });
+    expect(parts[1].items).toEqual([['Total spent', '₹900'], ['Expenses', '1'], ['People', '2']]);
     expect(parts).toContainEqual({ type: 'row', left: 'सैम pays Ravi', right: '₹450', under: [] });
-    expect(parts).toContainEqual({ type: 'row', left: 'Ravi', right: 'gets ₹450', under: ['Paid ₹900, share ₹450'] });
+    expect(parts).toContainEqual({ type: 'row', left: 'Ravi', right: 'gets ₹450', under: ['Paid ₹900, share ₹450'], tone: 'plus' });
+    expect(parts.find((p) => p.type === 'bar')).toMatchObject({ right: '₹900', size: 1 });
   });
 
   it('breaks long text between words, and cuts a word that is too long by itself', () => {

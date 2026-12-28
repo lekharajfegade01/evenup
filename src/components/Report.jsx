@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { dayTitle, money, shortDate, today } from '../lib/format.js';
 import { byCategory } from '../lib/analysis.js';
 import { byDay } from '../lib/days.js';
@@ -8,7 +9,7 @@ import { makesOwnPdf, reportPdf } from '../lib/pdf.js';
 import { summaryText, toCsv } from '../lib/share.js';
 import { unitList } from '../lib/units.js';
 import { CategoryBars } from './Bars.jsx';
-import { Key, Screws } from './ui.jsx';
+import { Dialog, Key, Screws } from './ui.jsx';
 import Scene from './Scene.jsx';
 import SplitChart from './SplitChart.jsx';
 
@@ -22,6 +23,8 @@ export default function Report({ group, bal, plan, people, rows, together, net }
   const expenses = history.filter((e) => e.type === 'expense');
   const payments = history.filter((e) => e.type === 'payment');
   const total = expenses.reduce((t, e) => t + e.amount, 0);
+
+  const [sharing, setSharing] = useState(false);
 
   useEffect(() => {
     const before = document.title;
@@ -40,7 +43,12 @@ export default function Report({ group, bal, plan, people, rows, together, net }
     setTimeout(() => URL.revokeObjectURL(url), 60000);
   };
   const download = () => give(new Blob([toCsv(facts)], { type: 'text/csv;charset=utf-8' }), `${fileName} expenses.csv`);
-  const pdf = () => (makesOwnPdf() ? give(reportPdf(facts), `${fileName} report.pdf`) : window.print());
+  const pdf = () => (makesOwnPdf() ? give(reportPdf(facts, document.querySelector('.nameplate img')), `${fileName} report.pdf`) : window.print());
+  // The choices are taken away first, so that they are not printed with the report.
+  const choose = (action) => () => {
+    flushSync(() => setSharing(false));
+    action();
+  };
 
   const first = history[0]?.date;
   const last = history.at(-1)?.date;
@@ -48,11 +56,16 @@ export default function Report({ group, bal, plan, people, rows, together, net }
   return (
     <article className="report">
       <Scene group={group} />
+      {sharing && (
+        <Dialog title="Share or export" onClose={() => setSharing(false)}>
+          <Key wide primary onClick={choose(pdf)}>PDF</Key>
+          <Key wide onClick={choose(download)}>Excel (CSV)</Key>
+          <Key wide className="whatsapp" onClick={choose(whatsapp)}>WhatsApp</Key>
+        </Dialog>
+      )}
       <div className="report-keys">
         <Key onClick={() => { location.hash = `#/g/${group.id}`; }}>Back</Key>
-        <Key className="whatsapp" onClick={whatsapp}>WhatsApp</Key>
-        <Key onClick={download}>Download for Excel</Key>
-        <Key primary onClick={pdf}>Save as PDF</Key>
+        <Key primary onClick={() => setSharing(true)}>Share or export</Key>
       </div>
 
       <header className="machine">

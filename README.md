@@ -65,7 +65,7 @@ npm run test:rules   # checks firestore.rules in a local emulator; needs Java 25
 - Each expense has a category. The app picks one from the description, and you can change it.
 - **Analysis** shows where the money went, when, and who paid more than their share, for one group or all of them.
   Groups in different currencies are never added together.
-- **Full report** can be sent as a WhatsApp summary, downloaded as a CSV file for Excel, or saved as a PDF in your theme with the group's scene on top.
+- **Full report** has one **Share or export** button: a PDF, a CSV file for Excel, or a WhatsApp summary. The PDF comes from the browser's print window, in your theme with the group's scene on top. An iPhone or iPad doesn't always open that window, so there the app writes the file itself, with its own look and no scene.
   The summary has no group link in it, because that link is also the invite.
 - **How it's worked out**, under Who pays whom, shows the sums behind it: each person's total, item by item, and the payments.
 - **Activity** lists everything that happened in a group and who did it, with old and new values. It can show only expenses, payments or group changes.

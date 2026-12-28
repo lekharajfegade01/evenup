@@ -36,6 +36,17 @@ const no = (name, step) => test(name, () => assertFails(step()));
 
 no('an outsider cannot read an expense', () => getDoc(expense('out')));
 
+// Settings: each person's own
+const prefs = (uid, id = uid) => doc(as(uid), `users/${id}`);
+ok('a person saves and reads their theme',
+  () => getDoc(prefs('mem')),
+  () => setDoc(prefs('mem'), { theme: 'soft' }, { merge: true }),
+  () => setDoc(prefs('mem'), { colors: { custom: { desk: '#000000' } } }, { merge: true }),
+  () => getDoc(prefs('mem')));
+no('nobody reads another person’s settings', () => getDoc(prefs('vic', 'mem')));
+no('nobody changes another person’s settings', () => setDoc(prefs('vic', 'mem'), { theme: 'soft' }));
+no('settings hold nothing else', () => setDoc(prefs('mem'), { theme: 'soft', extra: 1 }));
+
 // People: what the app does
 ok('a member adds a name', () => updateDoc(group('mem'), { 'members.e': { name: 'Eve', uid: null, at: 3 } }));
 ok('a member renames an unclaimed name', () => updateDoc(group('mem'), { 'members.d': { name: 'Devi', uid: null, at: 2 } }));

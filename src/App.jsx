@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { stored } from './lib/browser.js';
 import { isDemo, loadStore } from './lib/store.js';
 import { endSplash } from './lib/splash.js';
@@ -53,12 +53,36 @@ export default function App() {
   const pickLogo = (id) => { stored(() => localStorage.setItem('logo', id)); setLogo(id); };
   const { soft = false, dark = false } = lookOf(theme, colors);
   useLayoutEffect(() => applyTheme(lookOf(theme, colors)), [theme, colors]);
+  // The theme also goes on the account, to follow the person to their other devices.
+  const account = isDemo ? null : user?.uid;
+  const keep = (prefs) => { if (account) store.savePrefs(account, prefs).catch(console.error); };
+  const later = useRef();
   const paint = (part, color) => {
     const next = { ...colors, [theme]: { ...colors[theme], [part]: color } };
     stored(() => localStorage.setItem('colors', JSON.stringify(next)));
     setColors(next);
+    // A colour picker reports every step of a drag, so only where it stops is sent.
+    clearTimeout(later.current);
+    later.current = setTimeout(() => keep({ colors: next }), 800);
   };
-  const pickTheme = (id) => { stored(() => localStorage.setItem('theme', id)); setTheme(id); };
+  const pickTheme = (id) => { stored(() => localStorage.setItem('theme', id)); setTheme(id); keep({ theme: id }); };
+  // What the account has wins over this device. A theme picked here that the account lacks is put on it.
+  useEffect(() => {
+    if (!account) return;
+    return store.watchPrefs(account, (prefs, sure) => {
+      if (prefs?.colors) {
+        stored(() => localStorage.setItem('colors', JSON.stringify(prefs.colors)));
+        setColors(savedColors());
+      }
+      if (Object.hasOwn(THEMES, prefs?.theme ?? '')) {
+        stored(() => localStorage.setItem('theme', prefs.theme));
+        setTheme(prefs.theme);
+      } else if (sure) {
+        const picked = stored(() => localStorage.getItem('theme'));
+        if (Object.hasOwn(THEMES, picked ?? '')) store.savePrefs(account, { theme: picked, colors: savedColors() }).catch(console.error);
+      }
+    }, console.error);
+  }, [store, account]);
   const [newer, setNewer] = useState(false);
   // Only the published app has versions; while developing, changes show by themselves.
   useEffect(() => (import.meta.env.PROD ? watchForUpdate(() => setNewer(true)) : undefined), []);
@@ -160,10 +184,10 @@ export default function App() {
               <p className="hint note">A colour that would make the writing hard to read is shaded a little.</p>
             </fieldset>
           )}
-          <p className="hint note">Saved on this device only. Your friends keep their own. The picture inside a group is separate: change it with Edit group.</p>
+          <p className="hint note">{account ? 'Your theme is saved to your account, so it follows you to your other devices.' : 'Saved on this device only.'} Your friends keep their own. The picture inside a group is separate: change it with Edit group.</p>
           <Pictures label="Logo" name="logo" value={logo} onChange={pickLogo}
             options={Object.entries(LOGOS).map(([id, text]) => [id, text, <img src={logoFiles(id).icon} alt="" width="100%" />])} />
-          <p className="hint note">An icon already on your home screen doesn't change. Remove it and add EvenUp again.</p>
+          <p className="hint note">The logo is saved on this device only. An icon already on your home screen doesn't change. Remove it and add EvenUp again.</p>
         </Dialog>
       )}
       {profile && user && (

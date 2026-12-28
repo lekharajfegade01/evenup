@@ -42,6 +42,8 @@ const TOPICS = [
     'Analysis, on the main page, covers all your groups.',
   ]],
   ['10. Fix a mistake, or leave', [
+    'Should someone who left not pay? In People, under Left or removed, you can share their part among the others.',
+    'Is one person in the group twice? Open People, press Edit on the name that has not joined, and choose the name it is the same as.',
     'Tap an expense to change or delete it (in the Modern looks, press Edit on it). Activity shows who changed what.',
     'Edit group lets you rename the group or leave it.',
   ]],

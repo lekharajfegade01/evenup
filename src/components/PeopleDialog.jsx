@@ -4,6 +4,8 @@ import { money } from '../lib/format.js';
 import { payersOf } from '../lib/money.js';
 import { MAX_PEOPLE, listNames, tidy } from '../lib/names.js';
 import { isDemo, newId } from '../lib/store.js';
+import { samePerson } from '../lib/samePerson.js';
+import { shareOut } from '../lib/shareOut.js';
 import { splitUnit, unitList } from '../lib/units.js';
 import { Dialog, Field, Key, useApp } from './ui.jsx';
 import ContactsDialog from './ContactsDialog.jsx';
@@ -18,6 +20,7 @@ export default function PeopleDialog({ group, me, name, bal, entries, together, 
   const { contacts, docs } = useContacts();
   const [listing, setListing] = useState(false);
   const [editing, setEditing] = useState(null);
+  const [sharing, setSharing] = useState(null);
   const used = new Set(entries.flatMap((e) => [...Object.keys(payersOf(e)), ...Object.keys(e.splits)]));
   const everyone = Object.entries(group.members);
   const active = everyone.filter(([, m]) => !m.removed);
@@ -71,6 +74,38 @@ export default function PeopleDialog({ group, me, name, bal, entries, together, 
     setEditing(null);
   };
 
+  // The old name's expenses move across first: it is only taken out once nothing names it.
+  const join = async (from, m, to) => {
+    try {
+      await Promise.all(samePerson(entries, from, to).map(([was, after]) => {
+        if (!after) return store.deleteEntry(group.id, was);
+        const { id, ...entry } = after;
+        return store.editEntry(group.id, was, entry);
+      }));
+      await store.setMember(group.id, from, null, { kind: 'removed', name: m.name });
+      for (const d of docs ?? []) {
+        if (d.groups[group.id]?.mid === from) store.updateContact(d.id, { [`groups.${group.id}`]: null }).catch(fail);
+      }
+      say(`${m.name} and ${group.members[to].name} are now one.`);
+      setEditing(null);
+    } catch (err) {
+      fail(err);
+    }
+  };
+
+  const share = async (id, m, changes) => {
+    try {
+      await Promise.all(changes.map(([was, after]) => {
+        const { id: _, ...entry } = after;
+        return store.editEntry(group.id, was, entry);
+      }));
+      say(`${m.name}'s part is now shared among the others.`);
+      setSharing(null);
+    } catch (err) {
+      fail(err);
+    }
+  };
+
   const units = unitList(together);
   const stands = (v) => <b>{v > 0 ? 'gets ' : v < 0 ? 'owes ' : ''}{v ? money(Math.abs(v), group.currency) : 'settled'}</b>;
   const separate = (unit) => {
@@ -92,7 +127,9 @@ export default function PeopleDialog({ group, me, name, bal, entries, together, 
       {editing === id && (
         <EditPerson member={m} onSave={(to) => rename(id, m, to)}
           onAskAgain={!m.uid && refused(id) ? () => askAgain(id, m) : null}
-          onRemove={id === me ? null : () => remove(id, m)} />
+          onRemove={id === me ? null : () => remove(id, m)}
+          others={m.uid || id === me ? [] : active.filter(([other]) => other !== id).map(([other]) => [other, name(other)])}
+          onJoin={(to) => join(id, m, to)} />
       )}
     </li>
   );
@@ -123,7 +160,10 @@ export default function PeopleDialog({ group, me, name, bal, entries, together, 
           <section aria-label="Left or removed">
             <h3 className="list-head">Left or removed <small>{removed.length}</small></h3>
             <ul className="shares">
-              {removed.map(([id, m]) => (
+              {removed.map(([id, m]) => {
+                const { changes, extra } = shareOut(entries, id, active.map(([other]) => other));
+                const may = (owner || m.removed === true) && changes.length > 0;
+                return (
                 <li key={id}>
                   <div>
                     <span>{m.name}{stands(bal[id])}</span>
@@ -132,8 +172,22 @@ export default function PeopleDialog({ group, me, name, bal, entries, together, 
                         onClick={() => restore(id, m)}>{m.left ? 'Let back in' : 'Undo'}</Key>
                     )}
                   </div>
+                  {may && (
+                    <Key wide aria-expanded={sharing === id} onClick={() => setSharing(sharing === id ? null : id)}>Share {m.name}'s part among the others</Key>
+                  )}
+                  {may && sharing === id && (
+                    <>
+                      <p className="panel-text">
+                        {m.name} comes off {changes.length} expense{changes.length === 1 ? '' : 's'}. Shares go up by:{' '}
+                        {Object.entries(extra).map(([other, v]) => `${name(other)} ${money(v, group.currency)}`).join(', ')}.
+                      </p>
+                      <p className="hint note">What {m.name} paid, and payments made, stay. This can't be undone in one step.</p>
+                      <DeleteKey label={`Share it now`} confirm="Press again to share it" busyText="Sharing…" onDelete={() => share(id, m, changes)} />
+                    </>
+                  )}
                 </li>
-              ))}
+                );
+              })}
             </ul>
           </section>
         )}
@@ -168,8 +222,10 @@ export default function PeopleDialog({ group, me, name, bal, entries, together, 
   );
 }
 
-function EditPerson({ member, onSave, onAskAgain, onRemove }) {
+function EditPerson({ member, onSave, onAskAgain, onRemove, others, onJoin }) {
   const [text, setText] = useState(member.name);
+  const [same, setSame] = useState('');
+  const other = others.find(([id]) => id === same);
   return (
     <form className="row-form" onSubmit={(e) => { e.preventDefault(); onSave(text.trim()); }}>
       <div className="inline">
@@ -179,6 +235,22 @@ function EditPerson({ member, onSave, onAskAgain, onRemove }) {
         <Key type="submit">Save</Key>
       </div>
       {onAskAgain && <Key wide onClick={onAskAgain}>Invite {member.name} again</Key>}
+      {others.length > 0 && (
+        <>
+          <Field label="Is this the same person as another name?">
+            <select value={same} onChange={(e) => setSame(e.target.value)}>
+              <option value="">No</option>
+              {others.map(([id, text]) => <option key={id} value={id}>{text}</option>)}
+            </select>
+          </Field>
+          {other && (
+            <>
+              <DeleteKey key={same} label={`Join ${member.name} into ${other[1]}`} confirm="Press again to join them" busyText="Joining…" onDelete={() => onJoin(same)} />
+              <p className="hint note">Expenses and payments of {member.name} move to {other[1]}, and {member.name} goes. Nobody else's money changes. This can't be undone.</p>
+            </>
+          )}
+        </>
+      )}
       {onRemove && (
         <>
           <DeleteKey label={`Remove ${member.name}`} confirm={`Press again to remove ${member.name}`} onDelete={onRemove} />

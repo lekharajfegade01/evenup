@@ -46,8 +46,8 @@ npm run test:rules   # checks firestore.rules in a local emulator; needs Java 25
 - A couple or family can be counted as one in People: they show as one line with one balance, while each expense stays per person.
 - A new group is for Trips & events or Monthly expenses; Edit group changes it. Older groups with the Home picture count as monthly. A monthly group shows one month at a time, with your share and its bills. A bill comes daily, weekly, monthly or yearly; daily and weekly ones are added up for the month, less the missed days. A bill counts as paid when that month has an expense with the same name.
 - **?**, on the main page, explains how to use the app, with short examples.
-- **Theme** switches between the Classic looks (Day, Night, Wood, Plum) and the Modern ones (Soft dark, Soft light). Each family
-  has a Custom choice where you pick the background, card and main button colours. The choice is saved on the device.
+- **Theme** (new users start in Modern, light or dark like their phone) switches between the Classic looks (Day, Night, Wood, Plum) and the Modern ones (Soft dark, Soft light). Each family
+  has a Custom choice where you pick the background, card and main button colours. The theme is saved to the account, so it follows the person to other devices; the logo stays on the device.
 - Without a connection the app shows what was last saved on the device. What you add then is sent once you're back online.
 - Amounts are stored as whole paise/cents, so shares always add up exactly. You can type 12.50 or 12,50.
 - A payment is stored like an expense whose only share belongs to the receiver.

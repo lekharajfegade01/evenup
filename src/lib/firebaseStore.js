@@ -172,6 +172,10 @@ export function createFirebaseStore(config) {
       }
       await deleteDoc(groupRef(gid));
     },
+    // Each person's own settings. `sure` is false while only the copy on this device has been looked at.
+    watchPrefs: (uid, onData, onError) => onSnapshot(doc(db, 'users', uid), { includeMetadataChanges: true },
+      (s) => onData(s.data() ?? null, !s.metadata.fromCache), onError),
+    savePrefs: (uid, prefs) => setDoc(doc(db, 'users', uid), prefs, { merge: true }),
     watchContacts: (uid, onData, onError) =>
       watch(query(collection(db, 'contacts'), where('uids', 'array-contains', uid)),
         (s) => onData(s.docs.map(withId)), onError),

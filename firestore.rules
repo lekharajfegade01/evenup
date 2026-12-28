@@ -239,6 +239,18 @@ service cloud.firestore {
       }
     }
 
+    // Each person's own settings, seen and changed by them alone.
+    match /users/{id} {
+      function validPrefs(p) {
+        return p.keys().hasOnly(['theme', 'colors'])
+          && (!('theme' in p) || (p.theme is string && p.theme.size() <= 20))
+          && (!('colors' in p) || (p.colors is map && p.colors.size() <= 2));
+      }
+
+      allow get: if request.auth != null && uid() == id;
+      allow create, update: if request.auth != null && uid() == id && validPrefs(request.resource.data);
+    }
+
     // One record per contact, shared by at most two people: whoever made it (first in uids) and
     // the contact, once they connect. Nobody can see anyone else's contacts.
     match /contacts/{cid} {

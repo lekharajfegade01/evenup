@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useState, useSyncExternalStore
 import { stored } from './lib/browser.js';
 import { isDemo, loadStore } from './lib/store.js';
 import { endSplash } from './lib/splash.js';
+import { watchForUpdate } from './lib/update.js';
 import { applyLogo, logoFiles, LOGOS, savedLogo } from './lib/logo.js';
 import { applyTheme, FAMILIES, lookOf, savedColors, savedTheme, THEMES } from './lib/theme.js';
 import { AppContext, Dialog, Key, Notice, Pictures, Waiting } from './components/ui.jsx';
@@ -56,6 +57,9 @@ export default function App() {
     setColors(next);
   };
   const pickTheme = (id) => { stored(() => localStorage.setItem('theme', id)); setTheme(id); };
+  const [newer, setNewer] = useState(false);
+  // Only the published app has versions; while developing, changes show by themselves.
+  useEffect(() => (import.meta.env.PROD ? watchForUpdate(() => setNewer(true)) : undefined), []);
   const online = useSyncExternalStore(watchLine, () => navigator.onLine);
 
   const say = useCallback((text) => setNotice({ text, at: Date.now() }), []);
@@ -123,6 +127,9 @@ export default function App() {
         {!online && user && !isDemo && (
           <p className="offline">You're offline. You see what was last saved on this device, and what you add is sent once you're back online.</p>
         )}
+      </div>
+      <div role="status">
+        {newer && <p className="update">A new version of EvenUp is ready. <Key small primary onClick={() => location.reload()}>Update</Key></p>}
       </div>
       <main>{screen}</main>
       {store && (user === null || (user && !route.page)) && <footer className="credit">Made by Lekharaj Fegade</footer>}

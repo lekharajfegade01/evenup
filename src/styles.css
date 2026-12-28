@@ -680,3 +680,7 @@ html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: stable; } /* the pa
 /* The sums have no picture, so no narrow first column for one: names went there a letter at a time. */
 .workings li { grid-template-columns: minmax(0, 1fr) auto; }
 .workings li > p { grid-column: 1 / -1; }
+
+/* A newer version has been published while this one was open. */
+.update { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; margin: 0 0 16px; padding: 10px 14px; border-radius: 10px; background: var(--amber-hi); color: #16302f; font-weight: 600; }
+@media print { .update { display: none; } }

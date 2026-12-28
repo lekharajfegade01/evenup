@@ -13,6 +13,11 @@ it('guesses a scene from the group name', () => {
   expect(guess('Office lunch')).toBe('food');
   expect(guess('Ravi and Asha')).toBe(null);
   expect(guess('Goal setters')).toBe(null); // not Goa
+  expect(guess('Jaipur and Udaipur')).toBe('desert');
+  expect(guess('Port Blair')).toBe('beach');
+  expect(guess('NewYork 2027')).toBe('city');
+  expect(guess('Kuala Lumpur')).toBe('city');
+  expect(guess('Manali trek')).toBe('snow'); // a place or thing earlier in the list wins
 });
 
 it('lets a choice win over the guess', () => {

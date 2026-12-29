@@ -34,7 +34,7 @@ const isYearDay = (v) => typeof v === 'string' && /^(0[1-9]|1[0-2])-(0[1-9]|[12]
 /**
  * How often a bill comes and when. `due` is a weekday (0 is Sunday) for a weekly bill, a day of the month
  * for a monthly one, if it has one, and "03-10" for a yearly one. Bills saved without this are monthly.
- * `from` is the date it starts, "2026-12-15". Without it the bill counts in every month.
+ * `from` is the date it starts, "2026-12-15", and `to` the last date it runs. Without them it has no start or end.
  */
 function repeatOf({ every, due }) {
   if (every === 'day') return { every };
@@ -43,26 +43,30 @@ function repeatOf({ every, due }) {
   return whole(due, 1, 31) ? { every: 'month', due } : { every: 'month' };
 }
 
+const isDate = (v) => /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(v);
+
 /** The group's bills, biggest first. Anything not saved as this app saves it is left out. */
 export const billsOf = (group) => Object.entries(group.bills ?? {})
   .filter(([, b]) => typeof b?.name === 'string' && b.name.trim() && Number.isInteger(b.amount) && b.amount > 0)
-  .map(([id, b]) => ({ id, name: b.name, amount: b.amount, ...repeatOf(b), ...(/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(b.from) && { from: b.from }) }))
+  .map(([id, b]) => ({ id, name: b.name, amount: b.amount, ...repeatOf(b), ...(isDate(b.from) && { from: b.from }), ...(isDate(b.to) && { to: b.to }) }))
   .sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name));
 
-/** The days of `month` a daily or weekly bill comes on, none before the day it starts. */
+/** The days of `month` a daily or weekly bill comes on, none before the day it starts or after the day it ends. */
 function comesOn(bill, month) {
   const start = bill.from?.startsWith(month) ? Number(bill.from.slice(8)) : 1;
+  const end = bill.to?.startsWith(month) ? Number(bill.to.slice(8)) : 31;
   const first = new Date(`${month}-01T00:00Z`).getUTCDay();
   return [...Array(Number(lastDay(month).slice(8))).keys()].map((d) => d + 1)
-    .filter((d) => d >= start && (bill.every === 'day' || (first + d - 1) % 7 === bill.due));
+    .filter((d) => d >= start && d <= end && (bill.every === 'day' || (first + d - 1) % 7 === bill.due));
 }
 
 /**
  * How many times a bill comes in a month: its days, its weekdays, or once. A yearly bill comes only in its month.
- * A monthly or yearly bill counts in the whole month it starts in.
+ * A monthly or yearly bill counts in the whole month it starts in, and the whole month it ends in.
  */
 export function timesIn(bill, month) {
   if (bill.from && month < monthOf(bill.from)) return 0;
+  if (bill.to && month > monthOf(bill.to)) return 0;
   if (bill.every === 'year') return bill.due.slice(0, 2) === month.slice(5) ? 1 : 0;
   return bill.every === 'day' || bill.every === 'week' ? comesOn(bill, month).length : 1;
 }

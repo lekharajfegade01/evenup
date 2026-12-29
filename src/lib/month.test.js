@@ -85,6 +85,15 @@ describe('start month and calendar', () => {
     expect(monthView([], [bill()], '2020-01', []).bills).toHaveLength(1);
     expect(bill({ from: 'soon' }).from).toBeUndefined();
   });
+  it('stops a bill after it ends', () => {
+    const wifi = bill({ due: 5, to: '2027-01-02' });
+    expect(timesIn(wifi, '2027-01')).toBe(1);
+    expect(timesIn(wifi, '2027-02')).toBe(0);
+    expect(daysDue(bill({ every: 'day', from: '2026-12-10', to: '2026-12-12' }), '2026-12')).toEqual([10, 11, 12]);
+    expect(daysDue(bill({ every: 'week', due: 1, to: '2026-12-15' }), '2026-12')).toEqual([7, 14]);
+    expect(timesIn(bill({ every: 'year', due: '03-10', to: '2026-12-31' }), '2027-03')).toBe(0);
+    expect(bill({ to: 'never' }).to).toBeUndefined();
+  });
   it('puts each bill on its days', () => {
     expect(daysDue(bill({ every: 'day' }), '2027-02')).toHaveLength(28);
     expect(daysDue(bill({ every: 'week', due: 1 }), '2026-12')).toEqual([7, 14, 21, 28]);

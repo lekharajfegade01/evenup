@@ -34,7 +34,7 @@ const TOPICS = [
   ['8. Monthly expenses', [
     'A Monthly expenses group shows one month at a time, with your share and the bills. Add a bill once as daily, weekly, monthly or yearly. It comes back by itself, but counts only after Mark paid.',
     'For daily and weekly bills the app adds up the month: take off the missed days, then press Mark paid once.',
-    'Each bill starts from the date you choose. Press the month name to see the bills on a calendar. Edit changes or removes a bill.',
+    'Each bill starts from the date you choose. When it stops, press Edit, tick This bill ends and pick the last date. Press the month name to see the bills on a calendar. Edit changes or removes a bill.',
   ], 'Milk at ₹60 a day in a 31-day month, 2 days missed: ₹1,740 to pay.'],
   ['9. Reports and sharing', [
     'In a group, press More and then Report & analysis (in the Modern looks, press Report at the bottom).',

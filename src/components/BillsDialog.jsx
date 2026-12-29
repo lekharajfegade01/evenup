@@ -25,7 +25,8 @@ export default function BillsDialog({ group, billId, cash, onClose }) {
   const set = (id, change) => setLines(lines.map((l) => (l.id === id ? { ...l, ...change } : l)));
 
   const filled = lines.filter((l) => l.name.trim() || l.amount.trim());
-  const ready = filled.every((l) => l.name.trim() && parseAmount(l.amount) > 0);
+  const backwards = filled.some((l) => l.from && l.to && l.to < l.from);
+  const ready = !backwards && filled.every((l) => l.name.trim() && parseAmount(l.amount) > 0);
 
   // What a bill's "when" starts as, each time how often it comes is changed.
   const often = (id, every) => set(id, { every, due: every === 'week' ? 1 : every === 'year' ? today().slice(5) : undefined });
@@ -33,12 +34,17 @@ export default function BillsDialog({ group, billId, cash, onClose }) {
     : b.every === 'week' ? ` every ${WEEKDAYS[b.due]}`
       : b.every === 'year' ? ` every year on ${Number(b.due.slice(3))} ${MONTHS[b.due.slice(0, 2) - 1]}`
         : b.due ? `, due on day ${b.due}` : '');
-  const lineOf = (b) => `${b.name} ${cash(b.amount)}${when(b)}${b.from ? `, from ${shortDate(b.from)}` : ''}`;
+  const lineOf = (b) => `${b.name} ${cash(b.amount)}${when(b)}${b.from ? `, from ${shortDate(b.from)}` : ''}${b.to ? `, until ${shortDate(b.to)}` : ''}`;
+
+  const dateBox = (line, key, more) => (
+    <input type="date" value={line[key] ?? ''} min="2000-01-01" max="2099-12-31" {...more}
+      onClick={(e) => { try { e.target.showPicker?.(); } catch { /* the box can still be typed in */ } }} />
+  );
 
   const save = (e) => {
     e.preventDefault();
     if (!ready) return;
-    const bills = Object.fromEntries(filled.map((l) => [l.id, { name: l.name.trim(), amount: parseAmount(l.amount), every: l.every, ...(l.due !== undefined && { due: l.due }), ...(l.from && { from: l.from }) }]));
+    const bills = Object.fromEntries(filled.map((l) => [l.id, { name: l.name.trim(), amount: parseAmount(l.amount), every: l.every, ...(l.due !== undefined && { due: l.due }), ...(l.from && { from: l.from }), ...(l.to && { to: l.to }) }]));
     const said = billsOf({ bills }).map(lineOf);
     if (said.join() !== billsOf(group).map(lineOf).join()) store.setBills(group.id, bills, said).catch(fail);
     onClose();
@@ -95,15 +101,24 @@ export default function BillsDialog({ group, billId, cash, onClose }) {
             <div className="bill-when">
               <Field label="Starts">
                 {/* Empty means every month, as bills saved before had no start. */}
-                <input type="date" value={line.from ?? ''} min="2000-01-01" max="2099-12-31"
-                  onClick={(e) => { try { e.target.showPicker?.(); } catch { /* the box can still be typed in */ } }}
-                  onChange={(e) => set(line.id, { from: e.target.value || undefined })} />
+                {dateBox(line, 'from', { onChange: (e) => set(line.id, { from: e.target.value || undefined }) })}
               </Field>
+              {line.to !== undefined && (
+                <Field label="Ends">
+                  {/* An emptied box stays on screen, and is saved as no end. */}
+                  {dateBox(line, 'to', { onChange: (e) => set(line.id, { to: e.target.value }) })}
+                </Field>
+              )}
             </div>
+            <label className="bill-ends">
+              <input type="checkbox" className="peg" checked={line.to !== undefined}
+                onChange={(e) => set(line.id, { to: e.target.checked ? (line.from > today() ? line.from : today()) : undefined })} />
+              <span>This bill ends</span>
+            </label>
           </fieldset>
         ))}
         {!shown.length && <p className="empty">{billId ? 'This bill will be removed. Press Save.' : `A group can have ${MOST} bills. Remove one to add another.`}</p>}
-        <p className="hint note">{ready ? 'For a daily or weekly bill, give the price of one day or week. An empty start date means all months. Removing a bill keeps what was already paid.' : 'Give each bill a name and an amount above zero.'}</p>
+        <p className="hint note">{backwards ? 'A bill cannot end before it starts.' : ready ? 'For a daily or weekly bill, give the price of one day or week. An empty start date means all months. Removing a bill keeps what was already paid.' : 'Give each bill a name and an amount above zero.'}</p>
         <Key type="submit" primary wide disabled={!ready}>Save</Key>
       </form>
     </Dialog>

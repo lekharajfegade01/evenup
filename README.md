@@ -44,7 +44,7 @@ npm run test:rules   # checks firestore.rules in a local emulator; needs Java 25
 - On the main page, groups are listed under **Trips & events** or **Monthly expenses**.
 - The groups list shows when each group was started, and a new group with a name you already use gets a hint to tell them apart.
 - A couple or family can be counted as one in People: they show as one line with one balance, while each expense stays per person.
-- A new group is for Trips & events or Monthly expenses; Edit group changes it. Older groups with the Home picture count as monthly. A monthly group shows one month at a time, with your share and its bills. A bill comes daily, weekly, monthly or yearly; daily and weekly ones are added up for the month, less the missed days. A bill counts as paid when that month has an expense with the same name.
+- A new group is for Trips & events or Monthly expenses; Edit group changes it. Older groups with the Home picture count as monthly. A monthly group shows one month at a time, with your share and its bills. A bill comes daily, weekly, monthly or yearly; daily and weekly ones are added up for the month, less the missed days. A bill can be given an end date, when it is added or later; earlier months keep it. A bill counts as paid when that month has an expense with the same name.
 - **?**, on the main page, explains how to use the app, with short examples.
 - **Theme** (new users start in Modern, light or dark like their phone) switches between the Classic looks (Day, Night, Wood, Plum) and the Modern ones (Soft dark, Soft light). Each family
   has a Custom choice where you pick the background, card and main button colours. The theme is saved to the account, so it follows the person to other devices; the logo stays on the device.

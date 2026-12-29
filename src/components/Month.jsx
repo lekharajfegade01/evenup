@@ -22,6 +22,7 @@ export default function Month({ group, rows, mine, name, cash, setOpen, onLog, c
   const owed = (bill) => bill.amount * (bill.times - off(bill));
   const counted = (bill) => bill.every === 'day' || bill.every === 'week';
   const unit = (bill, n) => `${bill.every === 'day' ? 'day' : 'week'}${n === 1 ? '' : 's'}`;
+  const ending = (bill) => (bill.to && monthOf(bill.to) === month ? ` · Ends ${shortDate(bill.to)}` : '');
   const about = (bill) => {
     if (counted(bill)) return `${cash(bill.amount)} × ${bill.times - off(bill)} ${unit(bill, bill.times - off(bill))}${bill.every === 'week' ? `, ${WEEKDAYS[bill.due]}s` : ''}`;
     const due = dueDate(bill, month);
@@ -57,7 +58,7 @@ export default function Month({ group, rows, mine, name, cash, setOpen, onLog, c
           {view.bills.map((bill) => (
             <li key={bill.id}>
               <span aria-hidden="true">{emojiFor(bill.paid ?? { desc: bill.name })}</span>
-              <span>{bill.name}<small>{bill.paid ? `${payerNames(bill.paid, name)} paid` : about(bill)}</small></span>
+              <span>{bill.name}<small>{bill.paid ? `${payerNames(bill.paid, name)} paid` : about(bill)}{ending(bill)}</small></span>
               <b>{cash(bill.paid?.amount ?? owed(bill))}</b>
               <span className="bill-keys">
                 {bill.paid
